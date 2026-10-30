@@ -14,7 +14,7 @@
       this.cameraNames = ['CHASE CAM', 'COCKPIT', 'TV / AERIAL']; this.cameraReady = false;
       this.lookTarget = new T.Vector3(); this.cameraGoal = new T.Vector3(); this.lookGoal = new T.Vector3();
       this.weather = 'dry'; this.menu = true; this.time = 0; this.menuOrbit = 0;
-      this.options = { ...A.CONFIG.defaults }; this.showroomLivery = 'lime';
+      this.options = { ...A.CONFIG.defaults }; this.showroomLivery = 'lime'; this.showroomType = 'formula'; this.ghostType = 'formula';
       this.buildLighting(); this.createWorld(); this.buildParticles();
       this.showroomCar = this.assets.car(A.CONFIG.teams[0]); this.scene.add(this.showroomCar);
       this.showroomCar.position.set(0, 0.1, 0); this.showroomCar.rotation.y = -0.38;
@@ -50,12 +50,12 @@
     applyOptions(settings) {
       this.options = { ...A.CONFIG.defaults, ...settings }; this.setQuality(this.options.quality);
       this.racingLine.visible = this.options.racingLine && !this.menu;
-      if (this.showroomCar && this.showroomLivery !== this.options.livery) {
+      if (this.showroomCar && (this.showroomLivery !== this.options.livery || this.showroomType !== this.options.carType)) {
         this.assets.release(this.showroomCar);
         const paint = A.CONFIG.liveries[this.options.livery];
-        this.showroomCar = this.assets.car({ ...A.CONFIG.teams[0], color: paint.color, accent: paint.accent });
+        this.showroomCar = this.assets.car({ ...A.CONFIG.teams[0], color: paint.color, accent: paint.accent }, false, this.options.carType);
         this.showroomCar.position.set(0, 0.1, 0); this.showroomCar.rotation.y = -0.38;
-        this.showroomCar.visible = this.menu; this.scene.add(this.showroomCar); this.showroomLivery = this.options.livery;
+        this.showroomCar.visible = this.menu; this.scene.add(this.showroomCar); this.showroomLivery = this.options.livery; this.showroomType = this.options.carType;
       }
       this.setWeather(this.menu ? 'dry' : this.options.weather);
     }
@@ -300,10 +300,14 @@
     bindRace(race) {
       this.models.forEach(model => this.assets.release(model)); this.models = [];
       this.setTrack(race.track);
-      race.cars.forEach(car => { const model = this.assets.car(car.team); this.scene.add(model); this.models.push(model); this.assets.updateCar(model, car, 0); });
+      race.cars.forEach(car => { const model = this.assets.car(car.team, false, car.carType); this.scene.add(model); this.models.push(model); this.assets.updateCar(model, car, 0); });
       this.menu = false; this.showroom.visible = false; this.showroomCar.visible = false;
       this.cameraReady = false; this.cameraMode = ['chase', 'cockpit', 'aerial'].indexOf(race.settings.camera);
       this.applyOptions(race.settings);
+      if (this.ghostType !== race.settings.carType) {
+        this.assets.release(this.ghostModel); this.ghostModel = this.assets.car({ ...A.CONFIG.teams[0], color: '#80d9ff', accent: '#bedfff' }, true, race.settings.carType);
+        this.ghostModel.visible = false; this.scene.add(this.ghostModel); this.ghostType = race.settings.carType;
+      }
       this.particleLife.fill(0); this.particlePositions.fill(-500);
     }
     showMenu() {
@@ -320,22 +324,22 @@
         this.camera.position.set(Math.sin(angle) * 10.2, 3.25, Math.cos(angle) * 10.2);
         // Shift the hero car left of the setup card and right of the large headline.
         this.camera.setViewOffset(window.innerWidth, window.innerHeight, -window.innerWidth * (window.innerWidth > 820 ? 0.10 : 0), 0, window.innerWidth, window.innerHeight);
-        this.camera.lookAt(0, 0.55, 0); this.camera.fov = 50; this.camera.updateProjectionMatrix();
+        this.camera.lookAt(0, this.showroomType === 'touring' ? 0.73 : this.showroomType === 'gt' ? 0.66 : 0.55, 0); this.camera.fov = 50; this.camera.updateProjectionMatrix();
         this.sun.position.set(-18, 35, 15); this.sun.target.position.set(0, 0, 0);
       } else if (race.player) {
         this.camera.clearViewOffset(); this.models.forEach((model, i) => this.assets.updateCar(model, race.cars[i], this.time));
         const car = race.player, fx = Math.sin(car.yaw), fz = Math.cos(car.yaw), rx = fz, rz = -fx;
-        const rear = input.rearView ? -1 : 1;
+        const rear = input.rearView ? -1 : 1, view = car.definition.camera;
         if (this.cameraMode === 1) {
-          this.cameraGoal.set(car.x + fx * 0.04, 1.31, car.z + fz * 0.04);
+          this.cameraGoal.set(car.x + fx * view.forward, view.height, car.z + fz * view.forward);
           this.lookGoal.set(car.x + fx * 42 * rear, 1.05, car.z + fz * 42 * rear); this.camera.fov = 76 + this.options.fov;
-          this.models[0].userData.body.visible = !input.rearView; this.models[0].visible = true;
+          this.models[0].userData.body.visible = ['formula', 'classic'].includes(car.definition.model) && !input.rearView; this.models[0].visible = true;
         } else if (this.cameraMode === 2) {
           this.cameraGoal.set(car.x - fx * 23 * rear + rx * 18, 21, car.z - fz * 23 * rear + rz * 18);
           this.lookGoal.set(car.x + fx * 9, 0, car.z + fz * 9); this.camera.fov = 52 + this.options.fov; this.models[0].userData.body.visible = true;
         } else {
-          const distance = 9.1 + Math.min(2.4, car.speed * 0.027);
-          this.cameraGoal.set(car.x - fx * distance * rear, 3.9 + car.speed * 0.006, car.z - fz * distance * rear);
+          const distance = view.chaseDistance + Math.min(2.4, car.speed * 0.027);
+          this.cameraGoal.set(car.x - fx * distance * rear, view.chaseHeight + car.speed * 0.006, car.z - fz * distance * rear);
           this.lookGoal.set(car.x + fx * (7 + car.speed * 0.09) * rear + car.vx * 0.035, 0.7, car.z + fz * (7 + car.speed * 0.09) * rear + car.vz * 0.035);
           this.camera.fov = 59 + Math.min(10, car.speed * 0.1) + this.options.fov; this.models[0].userData.body.visible = true;
         }

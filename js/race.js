@@ -72,7 +72,7 @@
         if (car.pitServicing) { this.servicePit(car, dt); continue; }
         const ahead = this.cars.filter(o => o !== car && !o.pitActive).map(o => ({ car: o, distance: this.track.delta(o.s, car.s) })).filter(o => o.distance > 2).sort((a, b) => a.distance - b.distance)[0];
         const closeAhead = ahead && ahead.distance < Math.max(25, car.speed);
-        car.drsAvailable = this.settings.weather === 'dry' && this.track.inDrsZone(car.s) && (this.settings.mode !== 'race' || (car.completedLaps >= 1 && closeAhead));
+        car.drsAvailable = car.spec.supportsDrs && this.settings.weather === 'dry' && this.track.inDrsZone(car.s) && (this.settings.mode !== 'race' || (car.completedLaps >= 1 && closeAhead));
         const slipstream = ahead && ahead.distance < 45 && Math.abs(car.offset - ahead.car.offset) < 2.5 && Math.abs(M.angle(car.yaw - ahead.car.yaw)) < 0.2;
         const input = car.isPlayer && !car.pitActive && !car.finished ? { ...playerInput, limiter: this.manualLimiter } : this.ai.controls(car, this.cars, dt, this.elapsed);
         if (car.finished) { input.throttle *= 0.45; input.boost = false; }

@@ -19,7 +19,7 @@
     saveSettings(settings) { this.data.settings = A.normalizeSettings(settings); this.write(); }
     recordKey(settings) {
       const s = A.normalizeSettings(settings);
-      const base = s.track + '-' + s.weather + '-' + (s.assists ? 'assisted' : 'unassisted');
+      const base = s.track + '-' + s.weather + '-' + (s.assists ? 'assisted' : 'unassisted') + (s.carType === 'formula' ? '' : '-car-' + s.carType);
       // Default Azure records keep their old key. New layouts/setups cannot share ghosts.
       if (s.direction === 'forward' && s.aero === 'balanced' && s.brakeBias === 59 && s.fuelUse && s.collisions && s.penalties && s.wearRate === 'normal' && s.damage === 'full') return base;
       return base + '-' + s.direction + '-' + s.aero + '-b' + s.brakeBias + '-f' + Number(s.fuelUse) + '-c' + Number(s.collisions) + '-p' + Number(s.penalties) + '-w' + s.wearRate + '-d' + s.damage;
@@ -31,7 +31,7 @@
     saveBest(settings, time, frames) {
       if (!Number.isFinite(time) || time <= 0 || !Array.isArray(frames)) return false;
       const previous = this.best(settings); if (previous && previous.time <= time) return false;
-      this.data.records[this.recordKey(settings)] = { time, frames: frames.slice(0, 4000), date: new Date().toISOString(), track: settings.track || 'azure', direction: settings.direction || 'forward' };
+      this.data.records[this.recordKey(settings)] = { time, frames: frames.slice(0, 4000), date: new Date().toISOString(), carType: settings.carType || 'formula', track: settings.track || 'azure', direction: settings.direction || 'forward' };
       this.write(); return true;
     }
   }

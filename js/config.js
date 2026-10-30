@@ -1,6 +1,6 @@
 (function (A) {
   'use strict';
-  A.VERSION = '1.1.0';
+  A.VERSION = '1.2.0';
   A.CONFIG = Object.freeze({
     fixedStep: 1 / 120,
     maxFrame: 0.075,
@@ -44,7 +44,7 @@
       { name: 'E. REED', number: 63, color: '#27c990', accent: '#162e30', short: 'REE' }
     ],
     defaults: {
-      track: 'azure', direction: 'forward', mode: 'race', laps: 3, opponents: 7,
+      carType: 'formula', track: 'azure', direction: 'forward', mode: 'race', laps: 3, opponents: 7,
       gridPosition: 'middle', startType: 'standing', difficulty: 'club', weather: 'dry', timeOfDay: 'day',
       tire: 'medium', assists: true, transmission: 'auto', aero: 'balanced', brakeBias: 59, livery: 'lime',
       damage: 'full', wearRate: 'normal', fuelUse: true, penalties: true, collisions: true,
@@ -57,6 +57,7 @@
   A.normalizeSettings = function (values = {}) {
     const defaults = A.CONFIG.defaults, out = { ...defaults };
     const choices = {
+      carType: Object.keys(A.CARS || { formula: true }),
       track: Object.keys(A.TRACKS || { azure: true }), direction: ['forward', 'reverse'],
       mode: ['race', 'timeattack', 'practice'], laps: [1, 3, 5, 10, 20], opponents: [0, 1, 3, 5, 7],
       gridPosition: ['front', 'middle', 'back', 'random'], startType: ['standing', 'rolling'],

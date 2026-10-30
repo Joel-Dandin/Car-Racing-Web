@@ -1,9 +1,11 @@
 (function (A) {
   'use strict';
-  const M = A.Math, C = A.CONFIG.car;
+  const M = A.Math;
   class Vehicle {
     constructor(team, index, track, settings) {
       this.team = team; this.id = index; this.isPlayer = index === 0;
+      this.definition = A.getCar(settings.carType); this.carType = this.definition.id; this.spec = this.definition.spec;
+      const C = this.spec;
       this.tire = settings.tire; this.weather = settings.weather; this.assists = settings.assists;
       this.transmission = this.isPlayer ? settings.transmission : 'auto';
       this.aero = A.CONFIG.aero[settings.aero] || A.CONFIG.aero.balanced;
@@ -11,10 +13,10 @@
       this.damageScale = settings.damage === 'off' ? 0 : settings.damage === 'reduced' ? 0.35 : 1;
       this.wearScale = settings.wearRate === 'off' ? 0 : settings.wearRate === 'fast' ? 3 : 1;
       this.fuelEnabled = settings.fuelUse !== false;
-      this.fuelPerLap = 3.2 * track.length / 2691.1;
+      this.fuelPerLap = 3.2 * C.fuelScale * track.length / 2691.1;
       this.x = 0; this.z = 0; this.yaw = 0; this.vx = 0; this.vz = 0; this.yawRate = 0;
       this.speed = 0; this.forwardSpeed = 0; this.sideSpeed = 0; this.steer = 0;
-      this.throttle = 0; this.brake = 0; this.gear = 1; this.rpm = 4500; this.shiftTimer = 0;
+      this.throttle = 0; this.brake = 0; this.gear = 1; this.rpm = C.idleRpm; this.shiftTimer = 0;
       this.battery = 1; this.boost = false; this.drs = false; this.drsAvailable = false;
       this.fuel = settings.mode === 'race' ? this.fuelPerLap * settings.laps + 3 : 22;
       this.wear = 0; this.temperature = settings.weather === 'wet' ? 58 : 76;
@@ -39,16 +41,17 @@
       this.speed = Math.abs(speed); this.forwardSpeed = speed; this.sideSpeed = 0;
       this.steer = 0; this.totalDistance = s; this.wheelSpin = 0;
     }
-    maxSteer() { return 0.52 / (1 + Math.abs(this.forwardSpeed) / 27); }
+    maxSteer() { return this.spec.steeringLock / (1 + Math.abs(this.forwardSpeed) / this.spec.steeringFalloff); }
     shift(direction) {
+      const C = this.spec;
       if (this.shiftTimer > 0 || this.reversing) return;
-      const gear = M.clamp(this.gear + direction, 1, 8);
-      if (gear !== this.gear) { this.gear = gear; this.shiftTimer = 0.11; }
+      const gear = M.clamp(this.gear + direction, 1, C.gears.length);
+      if (gear !== this.gear) { this.gear = gear; this.shiftTimer = C.shiftTime; }
     }
     grip() {
       const tire = A.CONFIG.tires[this.tire];
       const tempLoss = Math.min(0.17, Math.abs(this.temperature - tire.optimum) * 0.003);
-      let mu = tire.grip * (1 - tempLoss) * (1 - this.wear * 0.28);
+      let mu = tire.grip * this.spec.tireGrip * (1 - tempLoss) * (1 - this.wear * 0.28);
       if (this.weather === 'wet') mu *= this.tire === 'wet' ? 0.94 : 0.61;
       else if (this.tire === 'wet') mu *= 0.88;
       if (this.surface === 'curb') mu *= this.weather === 'wet' ? 0.73 : 0.91;
@@ -56,7 +59,7 @@
       return mu;
     }
     step(dt, input, track, context = {}) {
-      const oldS = this.s;
+      const C = this.spec, oldS = this.s;
       const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), rx = fz, rz = -fx;
       const u = this.vx * fx + this.vz * fz, v = this.vx * rx + this.vz * rz;
       this.forwardSpeed = u; this.sideSpeed = v; this.speed = Math.hypot(u, v);
@@ -74,14 +77,14 @@
         if (this.throttle > 0.1 && Math.abs(u) < 0.8) this.reversing = false;
       }
       if (this.transmission === 'auto' && !this.reversing) {
-        if (Math.abs(u) > C.gears[this.gear - 1] * 0.94 && this.gear < 8) this.shift(1);
+        if (Math.abs(u) > C.gears[this.gear - 1] * 0.94 && this.gear < C.gears.length) this.shift(1);
         if (this.gear > 1 && Math.abs(u) < C.gears[this.gear - 2] * 0.74) this.shift(-1);
       }
-      this.rpm = M.damp(this.rpm, this.reversing ? 6000 : M.clamp(3900 + Math.abs(u) / C.gears[this.gear - 1] * 8800 + this.throttle * 450, 4300, 13100), 18, dt);
+      this.rpm = M.damp(this.rpm, this.reversing ? C.reverseRpm : M.clamp(C.baseRpm + Math.abs(u) / C.gears[this.gear - 1] * C.rpmRange + this.throttle * C.throttleRpm, C.idleRpm, C.redline), 18, dt);
       const mass = C.mass + this.fuel;
-      this.boost = Boolean(input.boost && this.battery > 0.012 && this.throttle > 0.45 && u > 8 && !this.pitActive);
-      this.drs = Boolean(input.drs && this.drsAvailable && this.brake < 0.08 && Math.abs(this.steer) < 0.11 && u > 22 && this.surface === 'road' && !this.pitActive);
-      this.battery = M.clamp(this.battery + dt * (this.boost ? -0.038 : 0.005 + this.brake * Math.abs(u) * 0.00048), 0, 1);
+      this.boost = Boolean(C.supportsBoost && input.boost && this.battery > 0.012 && this.throttle > 0.45 && u > 8 && !this.pitActive);
+      this.drs = Boolean(C.supportsDrs && input.drs && this.drsAvailable && this.brake < 0.08 && Math.abs(this.steer) < 0.11 && u > 22 && this.surface === 'road' && !this.pitActive);
+      this.battery = M.clamp(this.battery + dt * (this.boost ? -C.boostDrain : (0.005 + this.brake * Math.abs(u) * 0.00048) * C.energyRegen), 0, 1);
       const power = (C.enginePower + (this.boost ? C.boostPower : 0)) * (1 - this.damage * 0.22) * (this.fuel > 0 ? 1 : 0.15);
       let drive = this.throttle * Math.min(C.maxDrive, power / Math.max(Math.abs(u), 12));
       if (this.shiftTimer > 0) drive *= 0.15;
@@ -97,8 +100,8 @@
       const direction = Math.sign(u) || (this.reversing ? -1 : 1);
       const brakeForce = this.brake * C.maxBrake * Math.min(1, Math.abs(u) / 1.2);
       const absReserve = this.assists ? M.clamp(0.97 - Math.abs(this.steer) * 1.1 - Math.abs(v) / Math.max(20, Math.abs(u)) * 1.4, 0.42, 0.97) : 1;
-      let longFront = -direction * Math.min(brakeForce * this.brakeBias, frontLimit * absReserve);
-      let longRear = drive - direction * Math.min(brakeForce * (1 - this.brakeBias), rearLimit * absReserve);
+      let longFront = drive * C.frontDrive - direction * Math.min(brakeForce * this.brakeBias, frontLimit * absReserve);
+      let longRear = drive * (1 - C.frontDrive) - direction * Math.min(brakeForce * (1 - this.brakeBias), rearLimit * absReserve);
       const denominator = Math.max(Math.abs(u), 7);
       const alphaFront = this.steer * direction - Math.atan2(v + C.frontLength * this.yawRate, denominator);
       const alphaRear = -Math.atan2(v - C.rearLength * this.yawRate, denominator);
@@ -106,9 +109,14 @@
       const desiredRear = C.rearStiffness * alphaRear;
       // Each axle uses a friction circle. Braking and cornering share the same tire grip.
       if (this.assists && !this.reversing && drive > 0) {
-        const lateralUsage = Math.min(rearLimit * 0.85, Math.abs(desiredRear));
-        const driveLimit = Math.sqrt(Math.max(0, rearLimit * rearLimit - lateralUsage * lateralUsage));
-        longRear = Math.min(longRear, driveLimit);
+        if (C.frontDrive > 0) {
+          const usage = Math.min(frontLimit * 0.85, Math.abs(desiredFront));
+          longFront = Math.min(longFront, Math.sqrt(Math.max(0, frontLimit * frontLimit - usage * usage)));
+        }
+        if (C.frontDrive < 1) {
+          const usage = Math.min(rearLimit * 0.85, Math.abs(desiredRear));
+          longRear = Math.min(longRear, Math.sqrt(Math.max(0, rearLimit * rearLimit - usage * usage)));
+        }
       }
       longFront = M.clamp(longFront, -frontLimit, frontLimit);
       longRear = M.clamp(longRear, -rearLimit, rearLimit);
@@ -118,7 +126,7 @@
       const sideRear = sideRearLimit * Math.tanh(desiredRear / Math.max(1, sideRearLimit));
       const drag = C.drag * this.aero.drag * (this.drs ? 0.77 : 1) * (context.slipstream ? 0.84 : 1) * u * Math.abs(u);
       const rolling = (this.surface === 'gravel' ? 1800 + Math.abs(u) * 95 : 155) * Math.tanh(u * 2);
-      const engineBrake = (1 - this.throttle) * 350 * Math.tanh(u);
+      const engineBrake = (1 - this.throttle) * C.engineBraking * Math.tanh(u);
       const longForce = longRear + longFront * Math.cos(this.steer) - sideFront * Math.sin(this.steer) - drag - rolling - engineBrake;
       const sideForce = sideRear + sideFront * Math.cos(this.steer) + longFront * Math.sin(this.steer);
       this.vx += (fx * longForce + rx * sideForce) / mass * dt;
@@ -166,7 +174,7 @@
       const heatTarget = (this.weather === 'wet' ? 57 : 72) + Math.min(34, this.speed * 0.17 + this.slip * this.speed * 1.25 + this.brake * 8);
       this.temperature = M.damp(this.temperature, heatTarget, 0.035, dt);
       this.wear = M.clamp(this.wear + dt * (0.00016 + this.speed * 0.000008 + Math.max(0, this.slip - 0.12) * 0.005) * tire.wear * this.wearScale * (this.tire === 'wet' && this.weather === 'dry' ? 2 : 1), 0, 1);
-      if (this.fuelEnabled) this.fuel = Math.max(0, this.fuel - dt * (0.003 + this.throttle * 0.023));
+      if (this.fuelEnabled) this.fuel = Math.max(0, this.fuel - dt * (0.003 + this.throttle * 0.023) * C.fuelScale);
       this.pitLimiter = Boolean(input.limiter || this.surface === 'pit' || this.pitActive);
       if (this.pitLimiter && this.speed > 22.22) {
         const amount = Math.max(22.22 / this.speed, 1 - dt * 4);
@@ -186,33 +194,43 @@
     }
   }
   function collideCars(cars, track) {
-    const radius = 1.04, segment = 1.38;
     for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) {
-      const a = cars[i], b = cars[j];
-      if (a.pitServicing || b.pitServicing || Math.hypot(a.x - b.x, a.z - b.z) > 5.7) continue;
-      let overlap = 0, nx = 0, nz = 0;
-      for (const sa of [-1, 1]) for (const sb of [-1, 1]) {
-        const dx = b.x + Math.sin(b.yaw) * segment * sb - a.x - Math.sin(a.yaw) * segment * sa;
-        const dz = b.z + Math.cos(b.yaw) * segment * sb - a.z - Math.cos(a.yaw) * segment * sa;
-        const d = Math.hypot(dx, dz), penetration = radius * 2 - d;
-        if (penetration > overlap) { overlap = penetration; nx = d > 0.001 ? dx / d : 1; nz = d > 0.001 ? dz / d : 0; }
-      }
+      const a = cars[i], b = cars[j], ac = a.spec, bc = b.spec;
+      if (a.pitServicing || b.pitServicing || Math.hypot(a.x - b.x, a.z - b.z) > ac.collisionSegment + bc.collisionSegment + ac.collisionRadius + bc.collisionRadius + 0.05) continue;
+      const ax = Math.sin(a.yaw), az = Math.cos(a.yaw), bx = Math.sin(b.yaw), bz = Math.cos(b.yaw);
+      const a0x = a.x - ax * ac.collisionSegment, a0z = a.z - az * ac.collisionSegment;
+      const b0x = b.x - bx * bc.collisionSegment, b0z = b.z - bz * bc.collisionSegment;
+      const d1x = ax * ac.collisionSegment * 2, d1z = az * ac.collisionSegment * 2;
+      const d2x = bx * bc.collisionSegment * 2, d2z = bz * bc.collisionSegment * 2;
+      const rx = a0x - b0x, rz = a0z - b0z;
+      const aa = d1x * d1x + d1z * d1z, ee = d2x * d2x + d2z * d2z;
+      const bb = d1x * d2x + d1z * d2z, cc = d1x * rx + d1z * rz, ff = d2x * rx + d2z * rz;
+      const denominator = aa * ee - bb * bb;
+      let s = denominator > 0.0001 ? M.clamp((bb * ff - cc * ee) / denominator, 0, 1) : 0;
+      let t = (bb * s + ff) / ee;
+      if (t < 0) { t = 0; s = M.clamp(-cc / aa, 0, 1); }
+      else if (t > 1) { t = 1; s = M.clamp((bb - cc) / aa, 0, 1); }
+      const dx = b0x + d2x * t - a0x - d1x * s, dz = b0z + d2z * t - a0z - d1z * s;
+      const distance = Math.hypot(dx, dz), overlap = ac.collisionRadius + bc.collisionRadius - distance;
       if (overlap <= 0) continue;
-      const correction = (overlap + 0.005) * 0.5;
-      a.x -= nx * correction; a.z -= nz * correction;
-      b.x += nx * correction; b.z += nz * correction;
+      const fallbackX = b.x - a.x, fallbackZ = b.z - a.z, fallback = Math.hypot(fallbackX, fallbackZ);
+      const nx = distance > 0.001 ? dx / distance : fallback > 0.001 ? fallbackX / fallback : az;
+      const nz = distance > 0.001 ? dz / distance : fallback > 0.001 ? fallbackZ / fallback : -ax;
+      const invA = 1 / (ac.mass + a.fuel), invB = 1 / (bc.mass + b.fuel), invSum = invA + invB;
+      const correction = overlap + 0.005;
+      a.x -= nx * correction * invA / invSum; a.z -= nz * correction * invA / invSum;
+      b.x += nx * correction * invB / invSum; b.z += nz * correction * invB / invSum;
       const relative = (b.vx - a.vx) * nx + (b.vz - a.vz) * nz;
       if (relative < 0) {
-        const impulse = -relative * 0.55;
-        a.vx -= nx * impulse; a.vz -= nz * impulse;
-        b.vx += nx * impulse; b.vz += nz * impulse;
+        const impulse = -relative * 1.1 / invSum;
+        a.vx -= nx * impulse * invA; a.vz -= nz * impulse * invA;
+        b.vx += nx * impulse * invB; b.vz += nz * impulse * invB;
         a.registerImpact(-relative * 0.62); b.registerImpact(-relative * 0.62);
-        const torqueA = (nx * Math.cos(a.yaw) - nz * Math.sin(a.yaw)) * relative * 0.007;
-        a.yawRate += torqueA; b.yawRate -= torqueA;
+        a.yawRate += (nx * az - nz * ax) * relative * 0.007 * 1550 / ac.inertia;
+        b.yawRate -= (nx * bz - nz * bx) * relative * 0.007 * 1550 / bc.inertia;
       }
       for (const car of [a, b]) {
-        const p = track.project(car.x, car.z, car.trackIndex);
-        car.s = p.s; car.offset = p.offset; car.trackIndex = p.index;
+        const p = track.project(car.x, car.z, car.trackIndex); car.s = p.s; car.offset = p.offset; car.trackIndex = p.index;
       }
     }
   }

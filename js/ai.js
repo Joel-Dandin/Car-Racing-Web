@@ -1,25 +1,25 @@
 (function (A) {
   'use strict';
-  const M = A.Math, C = A.CONFIG.car;
+  const M = A.Math;
   class DriverAI {
     constructor(track, difficulty) {
       this.track = track;
       this.difficulty = A.CONFIG.difficulties[difficulty] || A.CONFIG.difficulties.club;
     }
     cornerSpeed(car, s) {
-      const k = Math.abs(this.track.sample(s).curvature);
+      const C = car.spec, k = Math.abs(this.track.sample(s).curvature);
       const mu = car.grip() * 0.64;
       const denominator = Math.max(0.0015, k - mu * C.downforce * car.aero.downforce / C.mass);
-      return Math.min(88, Math.sqrt(mu * 9.81 / denominator));
+      return Math.min(C.maxSpeed * 0.90, Math.sqrt(mu * 9.81 / denominator));
     }
     controls(car, cars, dt, time) {
-      const track = this.track, p = track.sample(car.s), speed = Math.max(0, car.forwardSpeed);
+      const C = car.spec, track = this.track, p = track.sample(car.s), speed = Math.max(0, car.forwardSpeed);
       const state = car.ai, pit = car.pitActive;
-      let desired = 88;
+      let desired = C.maxSpeed * 0.90;
       const pace = (car.isPlayer && pit ? 0.93 : this.difficulty.pace * state.pace) * (car.weather === 'wet' ? 0.86 : 1) * track.pace;
       for (let d = 0; d < 175; d += 9) {
         const limit = this.cornerSpeed(car, car.s + d) * pace;
-        desired = Math.min(desired, Math.sqrt(limit * limit + 2 * (car.weather === 'wet' ? 7.5 : 12) * d));
+        desired = Math.min(desired, Math.sqrt(limit * limit + 2 * (car.weather === 'wet' ? C.aiBrake * 0.625 : C.aiBrake) * d));
       }
       const preview = track.sample(car.s + 55);
       const nearCurve = p.curvature, farCurve = preview.curvature;
@@ -77,7 +77,7 @@
       const brake = M.clamp(-error * 0.21, 0, 1), throttle = brake > 0.05 ? 0 : M.clamp(error * 0.24 + 0.14, 0, 1);
       state.stuck = speed < 1.5 && desired > 7 ? state.stuck + dt : 0;
       if (state.stuck > 6 && !car.isPlayer) { car.reset(track); state.stuck = 0; }
-      return { steer, throttle, brake, boost: !pit && desired > 60 && speed > 45 && car.battery > 0.35, drs: car.drsAvailable, limiter: pit };
+      return { steer, throttle, brake, boost: C.supportsBoost && !pit && desired > 60 && speed > 45 && car.battery > 0.35, drs: C.supportsDrs && car.drsAvailable, limiter: pit };
     }
   }
   A.DriverAI = DriverAI;

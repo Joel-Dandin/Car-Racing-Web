@@ -108,6 +108,12 @@
         if (race.state !== 'menu') for (const key of Object.keys(defaults)) if (!['steeringResponse', 'gamepadDeadzone', 'camera', 'fov', 'cameraShake', 'racingLine', 'ghost', 'minimap', 'hud', 'units', 'showFps'].includes(key)) defaults[key] = current[key];
         this.ui.setSettings(defaults); this.audio.setVolume(defaults.volume); this.updateSettings(defaults); return;
       }
+      if (action === 'nextCar' || action === 'previousCar') {
+        if (race.state !== 'menu') return;
+        const ids = Object.keys(A.CARS), current = this.ui.getSettings(), index = ids.indexOf(current.carType);
+        current.carType = ids[(index + (action === 'nextCar' ? 1 : ids.length - 1)) % ids.length];
+        this.ui.setSettings(current); this.updateSettings(current); return;
+      }
       if (action === 'nextTrack' || action === 'previousTrack') {
         if (race.state !== 'menu') return;
         const ids = Object.keys(A.TRACKS), current = this.ui.getSettings(), index = ids.indexOf(current.track);
@@ -208,7 +214,7 @@
   function boot() {
     try {
       if (!globalThis.THREE) throw new Error('Three.js is missing. Keep vendor/three.min.js with the game, or run npm install and npm run assets.');
-      for (const name of ['Math', 'TRACKS', 'Storage', 'Circuit', 'Vehicle', 'DriverAI', 'Input', 'Assets', 'Renderer', 'Audio', 'Race', 'UI']) {
+      for (const name of ['Math', 'TRACKS', 'CARS', 'Storage', 'Circuit', 'Vehicle', 'DriverAI', 'Input', 'Assets', 'Renderer', 'Audio', 'Race', 'UI']) {
         if (!A[name]) throw new Error('Game module missing: ' + name + '. Keep the entire js folder beside index.html.');
       }
       A.game = new Game();

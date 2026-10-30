@@ -86,11 +86,11 @@
       if (!active || !car) { this.stop(); return; }
       const onGrid = race.state === 'countdown';
       const throttle = onGrid ? 0.22 : car.throttle;
-      const rpm = onGrid ? 5400 + throttle * 650 : car.rpm;
-      const frequency = M.clamp(rpm / 60 * 3, 150, 720);
+      const rpm = onGrid ? car.spec.idleRpm + car.spec.rpmRange * 0.16 : car.rpm;
+      const frequency = M.clamp(rpm / 60 * car.spec.audioPitch, 55, 720);
       this.engine.forEach(voice => this.target(voice.oscillator.frequency, frequency * voice.ratio, 0.018));
-      this.target(this.engineGain.gain, car.pitServicing ? 0.025 : (0.13 + throttle * 0.16 + (car.boost ? 0.04 : 0)) * (car.shiftTimer > 0 ? 0.6 : 1));
-      this.target(this.engineFilter.frequency, 1000 + throttle * 1800 + rpm * 0.085);
+      this.target(this.engineGain.gain, car.pitServicing ? 0.025 : (0.13 + throttle * 0.16 + (car.boost ? 0.04 : 0)) * car.spec.audioLevel * (car.shiftTimer > 0 ? 0.6 : 1));
+      this.target(this.engineFilter.frequency, (1000 + throttle * 1800 + rpm * 0.085) * car.spec.audioFilter);
       this.target(this.wind.gain.gain, Math.min(0.095, car.speed * 0.001));
       this.target(this.wind.filter.frequency, 600 + car.speed * 32);
       const scrub = M.clamp((car.slip - 0.09) * car.speed * 0.007, 0, 0.15);
@@ -106,7 +106,7 @@
         if (!other || other.distance > 110) { this.target(voice.gain.gain, 0); return; }
         const lateral = (other.car.x - car.x) * Math.cos(car.yaw) - (other.car.z - car.z) * Math.sin(car.yaw);
         if (voice.pan.pan) this.target(voice.pan.pan, M.clamp(lateral / Math.max(5, other.distance), -1, 1));
-        this.target(voice.oscillator.frequency, M.clamp(other.car.rpm / 60 * 3, 150, 720));
+        this.target(voice.oscillator.frequency, M.clamp(other.car.rpm / 60 * other.car.spec.audioPitch, 55, 720));
         this.target(voice.gain.gain, (0.025 + other.car.throttle * 0.025) / (1 + other.distance * 0.055));
       });
     }

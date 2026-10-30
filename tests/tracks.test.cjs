@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-for (const f of ['config', 'math', 'tracks', 'circuit', 'physics', 'ai', 'storage', 'race']) require('../js/' + f + '.js');
+for (const f of ['config', 'math', 'tracks', 'cars', 'circuit', 'physics', 'ai', 'storage', 'race']) require('../js/' + f + '.js');
 const A = globalThis.Apex, dt = 1 / 120;
 for (const id of Object.keys(A.TRACKS)) for (const direction of ['forward', 'reverse']) {
   test(id + ' / ' + direction + ' has continuous samples, valid DRS and projection', () => {

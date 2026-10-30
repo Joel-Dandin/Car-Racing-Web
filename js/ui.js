@@ -34,6 +34,7 @@
       const actions = {
         'race-options-button': 'options', 'race-pit-button': 'pit',
         'options-button': 'options', 'pause-options-button': 'options', 'close-options': 'closeOptions', 'save-options': 'closeOptions', 'reset-options': 'resetOptions',
+        'car-previous': 'previousCar', 'car-next': 'nextCar',
         'track-previous': 'previousTrack', 'track-next': 'nextTrack',
         'start-button': 'start', 'sound-button': 'mute', 'help-button': 'help',
         'fullscreen-button': 'fullscreen', 'camera-button': 'camera', 'pause-button': 'pause',
@@ -85,7 +86,7 @@
         if (element.type === 'checkbox') element.checked = settings[key];
         else element.value = String(settings[key]);
       }
-      this.updateOptionValues();
+      this.updateOptionValues(); this.updateCarSelection();
       this.volume = M.clamp(Number.isFinite(Number(settings.volume)) ? Number(settings.volume) : 0.55, 0, 1);
       this.el('volume-slider').value = String(this.volume); this.updateMenuRecord();
     }
@@ -98,7 +99,20 @@
       }
       return A.normalizeSettings(settings);
     }
-    settingsChanged() { this.updateOptionValues(); this.updateMenuRecord(); this.onAction('settings', this.getSettings()); }
+    settingsChanged() { this.updateCarSelection(); this.updateOptionValues(); this.updateMenuRecord(); this.onAction('settings', this.getSettings()); }
+    updateCarSelection() {
+      const definition = A.getCar(this.el('setup-carType').value), spec = definition.spec;
+      this.text('car-class-badge', definition.short); this.text('car-name', definition.name); this.text('car-category', definition.category);
+      this.text('car-description', definition.description); this.text('car-engine', definition.engine);
+      this.text('car-power', Math.round(spec.enginePower / 745.7)); this.text('car-mass', spec.mass);
+      this.text('car-gears', spec.gears.length); this.text('car-drive', definition.drive);
+      const art = this.el('car-art'); art.src = 'assets/cars/' + definition.id + '.svg'; art.alt = definition.name + ' car silhouette';
+      const features = this.el('car-features'); features.replaceChildren();
+      definition.features.forEach(text => { const tag = document.createElement('span'); tag.textContent = text; features.append(tag); });
+      this.el('car-class-badge').style.color = definition.accent;
+      const transmission = this.el('setup-transmission'); transmission.options[0].textContent = 'Automatic / ' + spec.gears.length + '-speed';
+      transmission.options[1].textContent = 'Manual / Q & E';
+    }
     updateOptionValues() {
       for (const [key, format] of Object.entries({ brakeBias: n => n + '%', fov: n => (n > 0 ? '+' : '') + n + '°', steeringResponse: n => n.toFixed(2) + '×', gamepadDeadzone: n => Math.round(n * 100) + '%' })) this.text('value-' + key, format(Number(this.el('setup-' + key).value)));
     }
@@ -147,6 +161,7 @@
     closeDialogs() { for (const id of ['pause-dialog', 'help-dialog', 'results-dialog', 'options-dialog']) this.closeDialog(id); }
     showGarage() {
       this.closeDialogs(); document.body.classList.remove('racing');
+      document.querySelectorAll('[data-session-option]').forEach(element => element.disabled = false);
       this.visible('main-menu', true); this.visible('race-hud', false); this.visible('touch-controls', false);
       this.visible('toast', false); this.visible('pit-panel', false); this.visible('start-lights', false);
       this.updateMenuRecord(); this.el('start-button').focus({ preventScroll: true });
@@ -160,6 +175,7 @@
       this.el('start-lights').querySelectorAll('i').forEach(light => light.classList.remove('lit'));
       this.el('pit-tire').value = race.settings.tire;
       this.visible('end-session-button', race.settings.mode !== 'race');
+      this.text('hud-class-name', race.player.definition.short + ' TELEMETRY');
       this.text('hud-assists', race.settings.assists ? 'TC / ABS' : 'NO ASSISTS');
       this.text('hud-weather', race.settings.weather === 'wet' ? 'WET / ' + (race.track.definition.temperature - 8) + '°C' : 'DRY / ' + race.track.definition.temperature + '°C');
       this.text('camera-label', ({ chase: 'CHASE CAM', cockpit: 'COCKPIT', aerial: 'TV / AERIAL' })[race.settings.camera]); this.goUntil = 0; this.toastUntil = 0;
@@ -237,12 +253,19 @@
       this.text('hud-temperature', Math.round(car.temperature) + '°C'); this.text('hud-fuel', car.fuel.toFixed(1) + ' kg');
       this.text('hud-damage', Math.round((1 - car.damage) * 100) + '%'); this.text('hud-gforce', car.gForce.toFixed(1) + ' G');
       this.el('throttle-meter').style.width = car.throttle * 100 + '%'; this.el('brake-meter').style.width = car.brake * 100 + '%';
-      this.el('ers-meter').style.width = car.battery * 100 + '%'; this.text('hud-ers', Math.round(car.battery * 100) + '%');
+      this.el('energy-row').classList.toggle('unavailable', !car.spec.supportsBoost);
+      this.el('energy-label').firstChild.nodeValue = car.spec.supportsBoost ? (car.carType === 'formula' ? 'ERS ' : 'BOOST ') : 'NO BOOST ';
+      document.querySelector('[data-drive=boost]').disabled = !car.spec.supportsBoost;
+      document.querySelector('[data-drive=drs]').disabled = !car.spec.supportsDrs;
+      this.el('energy-row').title = car.spec.supportsBoost ? 'Hybrid boost — hold Space while accelerating' : 'This car has no hybrid boost';
+      this.el('ers-meter').style.width = car.spec.supportsBoost ? car.battery * 100 + '%' : '0%'; this.text('hud-ers', car.spec.supportsBoost ? Math.round(car.battery * 100) + '%' : 'N/A');
       this.dashboard.classList.toggle('boosting', car.boost);
-      const rev = M.clamp((car.rpm - 6000) / 6300, 0, 1);
+      const rev = M.clamp((car.rpm - car.spec.redline * 0.5) / (car.spec.redline * 0.45), 0, 1);
       this.revLights.forEach((light, i) => light.classList.toggle('on', rev > i / this.revLights.length));
       const drs = this.el('drs-status'); drs.classList.toggle('available', car.drsAvailable); drs.classList.toggle('active', car.drs);
-      drs.title = car.drs ? 'Rear wing open' : car.drsAvailable ? 'DRS available — hold Shift' : settings.weather === 'wet' ? 'DRS disabled in wet conditions' : 'DRS unavailable — wait for the zone and eligibility';
+      drs.classList.toggle('unsupported', !car.spec.supportsDrs);
+      drs.firstChild.nodeValue = car.spec.supportsDrs ? 'DRS ' : 'NO DRS ';
+      drs.title = !car.spec.supportsDrs ? 'This car has no movable DRS wing' : car.drs ? 'Rear wing open' : car.drsAvailable ? 'DRS available — hold Shift' : settings.weather === 'wet' ? 'DRS disabled in wet conditions' : 'DRS unavailable — wait for the zone and eligibility';
       this.text('hud-flag', race.flag);
       const flag = this.el('flag-strip'); flag.className = 'flag-strip' + (race.flag === 'WRONG WAY' ? ' red' : race.flag === 'YELLOW FLAG' ? ' yellow' : race.flag === 'PIT LIMITER' ? ' blue' : '');
       this.updatePit(car, race);
@@ -325,7 +348,7 @@
       this.visible('start-lights', false); this.visible('pit-panel', false); this.visible('touch-controls', false);
       this.text('results-eyebrow', solo ? (race.settings.mode === 'practice' ? 'FREE PRACTICE · SESSION SUMMARY' : 'TIME ATTACK · SESSION SUMMARY') : 'CHEQUERED FLAG');
       this.el('results-title').replaceChildren(document.createTextNode(solo ? 'SESSION COMPLETE' : position === 1 ? 'VICTORY' : 'RACE COMPLETE'), Object.assign(document.createElement('span'), { textContent: '.' }));
-      this.text('results-description', solo ? race.track.displayName + ' · ' + car.completedLaps + ' completed lap' + (car.completedLaps === 1 ? '' : 's') + ' · ' + car.laps.filter(lap => lap.valid).length + ' valid · Best laps are saved locally.' : race.track.displayName + ' · ' + race.settings.laps + ' lap' + (race.settings.laps === 1 ? '' : 's') + ' · ' + race.settings.difficulty.toUpperCase() + ' AI · ' + (race.settings.weather === 'wet' ? 'Wet conditions' : 'Dry conditions'));
+      this.text('results-description', solo ? race.track.displayName + ' · ' + car.definition.name + ' · ' + car.completedLaps + ' completed lap' + (car.completedLaps === 1 ? '' : 's') + ' · ' + car.laps.filter(lap => lap.valid).length + ' valid · Best laps are saved locally.' : race.track.displayName + ' · ' + car.definition.name + ' · ' + race.settings.laps + ' lap' + (race.settings.laps === 1 ? '' : 's') + ' · ' + race.settings.difficulty.toUpperCase() + ' AI · ' + (race.settings.weather === 'wet' ? 'Wet conditions' : 'Dry conditions'));
       this.text('result-position', solo ? car.completedLaps + ' LAPS' : 'P' + position);
       this.text('result-best', M.time(car.bestLap)); this.text('result-speed', Math.round(car.topSpeed * (race.settings.units === 'mph' ? 0.621371 : 1)) + (race.settings.units === 'mph' ? ' mph' : ' km/h'));
       this.text('result-penalty', '+' + car.penalty.toFixed(0) + 's');

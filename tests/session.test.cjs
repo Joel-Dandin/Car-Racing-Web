@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-for (const name of ['config', 'math', 'tracks', 'circuit', 'physics', 'ai', 'race']) require('../js/' + name + '.js');
+for (const name of ['config', 'math', 'tracks', 'cars', 'circuit', 'physics', 'ai', 'race']) require('../js/' + name + '.js');
 const A = globalThis.Apex, dt = 1 / 120;
 function make(settings = {}) {
   const track = new A.Circuit(), events = [];

@@ -1,6 +1,6 @@
-# APEX FORMULA · v1.1
+# APEX FORMULA · v1.2
 
-An F1-inspired 3D open-wheel racer made with **HTML, CSS, JavaScript, and Three.js**. Four original circuits, forward and reverse layouts, physics-driven AI, and customizable race/car settings. All game geometry, textures, effects, branding, and audio are generated locally.
+An F1-inspired 3D racing game with open-wheel and closed-body cars made with **HTML, CSS, JavaScript, and Three.js**. Five selectable car classes, four original circuits, forward and reverse layouts, physics-driven AI, and customizable race/car settings. All game geometry, textures, effects, branding, and audio are generated locally.
 
 ## Play
 
@@ -22,6 +22,24 @@ npm run assets
 ```
 
 Installation needs internet; gameplay does not. `vendor/three.min.js` and its MIT license are bundled. No CDN, remote font, or downloaded audio is used during play.
+
+## Car classes
+
+Choose **Select Race Car** in the garage; arrows cycle through the five classes. The garage model, specifications, engine note, racing HUD, cockpit camera, ghost, and all opponents change with the selection. Car choice is saved locally and can be changed again after returning to the garage.
+
+| Car | Type | Base power | Dry mass | Gears | Drive | Systems |
+| --- | --- | ---: | ---: | ---: | --- | --- |
+| Apex Formula | Modern open wheel | 765 hp | 798 kg | 8 | RWD | ERS + DRS |
+| Falcon GT | Wide-body coupe | 523 hp | 1,260 kg | 6 | RWD | Fixed wing, no hybrid boost |
+| Vector Prototype | Endurance prototype | 624 hp | 970 kg | 7 | RWD | Hybrid boost, fixed wing |
+| Pulse Touring | Compact hatchback | 315 hp | 1,120 kg | 6 | FWD | Turbo, no hybrid boost |
+| Heritage GP | Vintage open wheel | 369 hp | 650 kg | 5 | RWD | Fixed wings, no hybrid boost |
+
+These are **original fictional vehicles**, not real licensed car models. Every class has its own mass, yaw inertia, axle geometry, power, tire-grip scale, braking, drag/downforce, gear bands, RPM/redline, fuel use, collision capsule, and synthesized engine voice. The touring class applies engine drive to the front tires; other classes are rear-wheel drive. Models have exposed or enclosed bodywork, animated steering/wheels, visible wheel arches, wings, and class-specific silhouettes.
+
+Opponents use the **same selected class**, with no mixed-class performance imbalance. You can still choose liveries, tires, aero presets, assists, and brake bias. ERS/boost and DRS controls show N/A or NO DRS on unsupported classes; touch buttons are disabled accordingly. Time-attack records and ghosts are isolated per class while old Formula records remain available. Base horsepower excludes hybrid boost. The relative handling labels are guidance, not measured real-world specifications.
+
+All classes work in Grand Prix, Time Attack, Free Practice, pits, and both track directions. Pulse Touring is the most approachable choice; Formula and vintage GP reward careful throttle/brake inputs.
 
 ## Circuits
 
@@ -63,7 +81,7 @@ Open **More Options** in the garage. Settings are saved locally and grouped into
 - Front brake bias between 54% and 65%.
 - Garage settings include tire compound, automatic/manual gears, and TC+ABS assists.
 
-Physics setup and race rules apply to **all cars**, avoiding an artificial player-only advantage. Personal-best records are separated by track, direction, aero, brake bias, and rule/resource settings. Default Azure records from the earlier game retain their original key.
+Physics setup and race rules apply to **all cars**, avoiding an artificial player-only advantage. Personal-best records are separated by car class, track, direction, aero, brake bias, and rule/resource settings. Default Azure records from the earlier game retain their original key.
 
 ### Display
 
@@ -86,8 +104,8 @@ Physics setup and race rules apply to **all cars**, avoiding an artificial playe
 | --- | --- |
 | Accelerate / brake | W / S or Up / Down |
 | Steer left / right | A / D or Left / Right |
-| ERS boost | Hold Space |
-| DRS | Hold Shift when available |
+| ERS / hybrid boost (supported cars) | Hold Space |
+| DRS (Formula only) | Hold Shift when available |
 | Manual downshift / upshift | Q / E |
 | Request / cancel pit stop | P |
 | Manual pit limiter | L |
@@ -108,11 +126,11 @@ Hold brake while stationary to reverse. Release, stop, then accelerate to resume
 
 ## Driving, physics, and pits
 
-Physics runs at a **120 Hz fixed step** using two-axle tire forces and friction circles. Braking and cornering share grip. The model includes downforce/drag, weight transfer, speed-sensitive steering, automatic/manual eight-speed gears, TC/ABS, engine braking, ERS deployment/regeneration, slipstream, tire temperature/wear, fuel use, damage, and capsule car collisions. AI anticipates curvature and braking distances, follows a line, avoids traffic, and selects passing lanes using the same vehicle model.
+Physics runs at a **120 Hz fixed step** using two-axle tire forces and friction circles. Braking and cornering share grip. The model includes downforce/drag, weight transfer, speed-sensitive steering, class-specific automatic/manual five-, six-, seven-, or eight-speed gears, TC/ABS, engine braking, ERS deployment/regeneration, slipstream, tire temperature/wear, fuel use, damage, and capsule car collisions. AI anticipates curvature and braking distances, follows a line, avoids traffic, and selects passing lanes using the same vehicle model.
 
 Brake mostly in a straight line before a tight corner, release brake pressure as you turn, and apply the throttle progressively. Full-lock steering can overwhelm the tires. Choose wets in rain; gravel has less grip. Softs are faster but wear sooner; mediums are balanced; hards last longer.
 
-ERS adds power while held under throttle and regenerates during braking. DRS is available in marked zones, disabled in rain, and restricted in races from lap 2 to cars close to an opponent ahead. It is a sim-inspired approximation, not the complete official detection/regulation system.
+ERS (Formula) and hybrid boost (Prototype) add power while held under throttle and regenerates during braking. Formula DRS is available in marked zones, disabled in rain, and restricted in races from lap 2 to cars close to an opponent ahead. It is a sim-inspired approximation, not the complete official detection/regulation system.
 
 Choose the next pit tire compound and press **P** before the pit entry near the final section. Auto-drive handles entry, the 80 km/h limiter, stopping, tire replacement, repairs, fuel/energy replenishment, and exit. Control returns after the merge. A late pit request carries over to the next lap.
 
@@ -124,14 +142,17 @@ Recovery invalidates the lap and adds 3 seconds in races when penalties are enab
 index.html                 Garage, HUD, settings, guide, results
 css/styles.css             Core responsive styling
 css/options.css            Circuit selector and options panels
+css/cars.css               Car picker and class HUD styling
 js/config.js               Settings validation, vehicle/setup data
 js/tracks.js               Four original track definitions
+js/cars.js                 Five car class specifications and capabilities
 js/math.js                  Math, timing, deterministic random helpers
 js/circuit.js               Sampling, projections, directions, pits, DRS
 js/physics.js               Tire forces, powertrain, resources, collisions
 js/ai.js                    Racing lines, braking, overtaking, pit driving
 js/input.js                 Keyboard/touch/gamepad controls
-js/assets.js                Procedural cars/textures and asset disposal
+js/assets.js                Original Formula assets/textures and disposal
+js/car-models.js            GT, prototype, touring, vintage car models
 js/renderer.js              Themed worlds, cameras, weather, lighting
 js/audio.js                 Web Audio engine, tire, opponent, race sound
 js/storage.js               Validated saved settings and isolated records
@@ -139,10 +160,12 @@ js/race.js                  Grid, starts, lap timing, rules, pit service
 js/ui.js                    Menus, maps, HUD, notifications, results
 js/main.js                  Initialization, loop, switching, actions
 assets/tracks/*.svg         Original maps generated from circuit samples
+assets/cars/*.svg           Original class silhouette illustrations
 vendor/                    Local Three.js runtime and MIT license
 tools/serve.cjs             Local static HTTP server
 tools/vendor.cjs            Restore bundled Three.js
 tools/generate-assets.cjs   Regenerate branding and circuit SVGs
+tools/generate-car-assets.cjs  Regenerate car silhouettes
 tests/                     Physics, circuits, options, browser tests
 ```
 
@@ -156,7 +179,7 @@ npm run test:browser
 node tools/validate.cjs
 ```
 
-Physics tests cover steering directions, car behavior, all forward/reverse circuit geometry, AI laps, wet handling, pit service, race options, and record isolation. Browser tests cover original controls plus multi-track switching, options, persistent settings, pause-time editing, and touch layouts. Screenshots are written to `tests/artifacts/`.
+Physics tests cover every class's steering directions, car behavior, all forward/reverse circuit geometry, AI laps, wet handling, pit service, race options, and record isolation. Browser tests cover original controls plus multi-track switching, options, persistent settings, pause-time editing, all car models/capabilities, class ghosts, and touch layouts. Screenshots are written to `tests/artifacts/`.
 
 Browser tests use Playwright with an installed Chromium/Chrome/Edge. Set `BROWSER_PATH` if necessary, or run `npx playwright install chromium`. Internet is required only for installation.
 

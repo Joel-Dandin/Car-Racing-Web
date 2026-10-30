@@ -30,7 +30,7 @@ function harness() {
     querySelectorAll: selector => selector === '[data-drive]' ? buttons : []
   });
   const context = vm.createContext({ window, document, navigator: { getGamepads: () => pads }, console });
-  for (const file of ['config', 'math', 'tracks', 'circuit', 'physics', 'input']) {
+  for (const file of ['config', 'math', 'tracks', 'cars', 'circuit', 'physics', 'input']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/', file + '.js'), 'utf8'), context, { filename: file + '.js' });
   }
   const A = context.Apex, input = new A.Input(() => {});
@@ -47,9 +47,9 @@ const cases = [
   { name: 'Gamepad stick left', source: 'gamepad', direction: 'left' },
   { name: 'Gamepad stick right', source: 'gamepad', direction: 'right' }
 ];
-for (const scenario of cases) test(scenario.name + ' steers the car in the requested screen direction', () => {
+for (const carType of ['formula', 'gt', 'prototype', 'touring', 'classic']) for (const scenario of cases) test(carType + ' / ' + scenario.name + ' steers the car in the requested screen direction', () => {
   const h = harness(), { A, input } = h, track = new A.Circuit();
-  const car = new A.Vehicle(A.CONFIG.teams[0], 0, track, A.CONFIG.defaults);
+  const car = new A.Vehicle(A.CONFIG.teams[0], 0, track, { ...A.CONFIG.defaults, carType });
   car.placeOnTrack(track, 25, 0, 20);
   const start = { x: car.x, z: car.z, yaw: car.yaw }, side = scenario.direction === 'right' ? 1 : -1;
   const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.08, 1000);

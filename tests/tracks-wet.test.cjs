@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-for (const name of ['config', 'math', 'tracks', 'circuit', 'physics', 'ai', 'race']) require('../js/' + name + '.js');
+for (const name of ['config', 'math', 'tracks', 'cars', 'circuit', 'physics', 'ai', 'race']) require('../js/' + name + '.js');
 const A = globalThis.Apex, dt = 1 / 120;
 for (const id of Object.keys(A.TRACKS)) for (const direction of ['forward', 'reverse']) test(id + ' / ' + direction + ' wet AI remains on the circuit', () => {
   const track = new A.Circuit(id, direction), settings = A.normalizeSettings({ track: id, direction, weather: 'wet', tire: 'wet' });
