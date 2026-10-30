@@ -15,7 +15,7 @@
       }
       this.map = this.createMap(this.el('minimap'), false);
       this.menuMap = this.createMap(this.el('menu-track'), true);
-      this.bind(); this.setSettings(storage.settings()); this.drawMenuMap();
+      this.bind(); this.setSettings(storage.settings()); this.setTrack(track);
     }
     el(id) {
       if (!this.elements.has(id)) {
@@ -32,6 +32,9 @@
     visible(id, visible) { this.el(id).classList.toggle('hidden', !visible); }
     bind() {
       const actions = {
+        'race-options-button': 'options', 'race-pit-button': 'pit',
+        'options-button': 'options', 'pause-options-button': 'options', 'close-options': 'closeOptions', 'save-options': 'closeOptions', 'reset-options': 'resetOptions',
+        'track-previous': 'previousTrack', 'track-next': 'nextTrack',
         'start-button': 'start', 'sound-button': 'mute', 'help-button': 'help',
         'fullscreen-button': 'fullscreen', 'camera-button': 'camera', 'pause-button': 'pause',
         'recover-button': 'reset', 'pit-button': 'pit', 'resume-button': 'resume',
@@ -45,7 +48,7 @@
       document.querySelectorAll('[data-mode]').forEach(button => button.addEventListener('click', () => {
         this.selectMode(button.dataset.mode); this.settingsChanged();
       }));
-      for (const key of ['laps', 'difficulty', 'weather', 'tire', 'transmission', 'quality', 'assists']) {
+      for (const key of Object.keys(A.CONFIG.defaults).filter(key => key !== 'mode' && key !== 'volume')) {
         this.el('setup-' + key).addEventListener('change', () => {
           if (key === 'weather') {
             const wet = this.el('setup-weather').value === 'wet';
@@ -55,44 +58,76 @@
           this.settingsChanged();
         });
       }
+      document.querySelectorAll('[data-options-tab]').forEach(button => button.addEventListener('click', () => this.optionsTab(button.dataset.optionsTab)));
       this.el('pit-tire').addEventListener('change', () => this.onAction('pitCompound', this.el('pit-tire').value));
       this.el('volume-slider').addEventListener('input', () => {
         this.volume = Number(this.el('volume-slider').value); this.onAction('volume', this.volume);
       });
-      for (const [id, action] of [['pause-dialog', 'resume'], ['help-dialog', 'closeHelp'], ['results-dialog', 'menu']]) {
+      for (const [id, action] of [['pause-dialog', 'resume'], ['help-dialog', 'closeHelp'], ['results-dialog', 'menu'], ['options-dialog', 'closeOptions']]) {
         this.el(id).addEventListener('cancel', event => { event.preventDefault(); this.onAction(action); });
       }
       this.el('track-length').textContent = (this.track.length / 1000).toFixed(2);
     }
     selectMode(mode) {
-      this.mode = mode === 'timeattack' ? 'timeattack' : 'race';
+      this.mode = ['race', 'practice', 'timeattack'].includes(mode) ? mode : 'race';
       document.querySelectorAll('[data-mode]').forEach(button => {
         const selected = button.dataset.mode === this.mode;
         button.classList.toggle('selected', selected); button.setAttribute('aria-pressed', String(selected));
       });
       this.el('setup-laps').disabled = this.mode !== 'race';
-      this.el('setup-difficulty').disabled = this.mode !== 'race';
+      this.el('setup-opponents').disabled = this.mode === 'timeattack';
+      this.el('setup-difficulty').disabled = this.mode === 'timeattack';
     }
     setSettings(settings) {
-      this.selectMode(settings.mode);
-      for (const key of ['laps', 'difficulty', 'weather', 'tire', 'transmission', 'quality']) {
-        const select = this.el('setup-' + key), value = String(settings[key]);
-        select.value = Array.from(select.options).some(option => option.value === value) ? value : String(A.CONFIG.defaults[key]);
+      settings = A.normalizeSettings(settings); this.selectMode(settings.mode);
+      for (const key of Object.keys(A.CONFIG.defaults).filter(key => key !== 'mode' && key !== 'volume')) {
+        const element = this.el('setup-' + key);
+        if (element.type === 'checkbox') element.checked = settings[key];
+        else element.value = String(settings[key]);
       }
-      this.el('setup-assists').checked = settings.assists !== false;
+      this.updateOptionValues();
       this.volume = M.clamp(Number.isFinite(Number(settings.volume)) ? Number(settings.volume) : 0.55, 0, 1);
       this.el('volume-slider').value = String(this.volume); this.updateMenuRecord();
     }
     getSettings() {
-      return {
-        mode: this.mode, laps: Number(this.el('setup-laps').value),
-        difficulty: this.el('setup-difficulty').value, weather: this.el('setup-weather').value,
-        tire: this.el('setup-tire').value, assists: this.el('setup-assists').checked,
-        transmission: this.el('setup-transmission').value, quality: this.el('setup-quality').value,
-        volume: this.volume
-      };
+      const settings = { mode: this.mode, volume: this.volume };
+      for (const [key, value] of Object.entries(A.CONFIG.defaults)) {
+        if (key === 'mode' || key === 'volume') continue;
+        const element = this.el('setup-' + key);
+        settings[key] = typeof value === 'boolean' ? element.checked : typeof value === 'number' ? Number(element.value) : element.value;
+      }
+      return A.normalizeSettings(settings);
     }
-    settingsChanged() { this.updateMenuRecord(); this.onAction('settings', this.getSettings()); }
+    settingsChanged() { this.updateOptionValues(); this.updateMenuRecord(); this.onAction('settings', this.getSettings()); }
+    updateOptionValues() {
+      for (const [key, format] of Object.entries({ brakeBias: n => n + '%', fov: n => (n > 0 ? '+' : '') + n + '°', steeringResponse: n => n.toFixed(2) + '×', gamepadDeadzone: n => Math.round(n * 100) + '%' })) this.text('value-' + key, format(Number(this.el('setup-' + key).value)));
+    }
+    optionsTab(tab) {
+      document.querySelectorAll('[data-options-tab]').forEach(button => button.setAttribute('aria-selected', String(button.dataset.optionsTab === tab)));
+      for (const key of ['race', 'car', 'display', 'controls']) this.visible('options-' + key, key === tab);
+    }
+    showOptions(inSession) {
+      document.querySelectorAll('[data-session-option]').forEach(element => element.disabled = inSession);
+      this.text('options-note', inSession ? 'Display and controls apply now. Return to the garage to change race rules, livery, time of day, or car setup.' : 'All options apply to the next session and are saved locally.');
+      this.optionsTab(inSession ? 'display' : 'race'); this.openDialog('options-dialog');
+    }
+    setTrack(track) {
+      this.track = track; this.map = this.createMap(this.el('minimap'), false); this.menuMap = this.createMap(this.el('menu-track'), true); this.drawMenuMap();
+      const d = track.definition;
+      this.text('track-name', d.name); this.text('track-location', d.location + ' / ' + d.type); this.text('track-badge', d.short);
+      this.text('track-length', (track.length / 1000).toFixed(2)); this.text('track-corners', track.cornerCount); this.text('track-drs', track.drsZones.length);
+      this.text('track-direction', (track.direction === 'reverse' ? '↶ REVERSE / ' : '↗ ') + track.orientation);
+      this.text('track-description', d.description); this.text('hud-track-name', d.name.toUpperCase());
+      this.el('menu-track').setAttribute('aria-label', track.displayName + ' circuit layout');
+      this.el('track-badge').style.color = d.accent; this.updateMenuRecord();
+    }
+    applyDisplay(settings) {
+      document.body.classList.toggle('minimal-hud', settings.hud === 'minimal');
+      document.body.classList.toggle('map-hidden', !settings.minimap);
+      document.body.classList.toggle('no-camera-effects', !settings.cameraShake);
+      this.visible('fps-counter', settings.showFps);
+      this.text('hud-speed-unit', settings.units === 'mph' ? 'MPH' : 'KM/H');
+    }
     updateMenuRecord() {
       const record = this.storage.best(this.getSettings());
       this.text('menu-best', record ? M.time(record.time) : '--:--.---');
@@ -109,7 +144,7 @@
       const dialog = this.el(id); if (!dialog.open) dialog.showModal();
     }
     closeDialog(id) { const dialog = this.el(id); if (dialog.open) dialog.close(); }
-    closeDialogs() { for (const id of ['pause-dialog', 'help-dialog', 'results-dialog']) this.closeDialog(id); }
+    closeDialogs() { for (const id of ['pause-dialog', 'help-dialog', 'results-dialog', 'options-dialog']) this.closeDialog(id); }
     showGarage() {
       this.closeDialogs(); document.body.classList.remove('racing');
       this.visible('main-menu', true); this.visible('race-hud', false); this.visible('touch-controls', false);
@@ -117,17 +152,17 @@
       this.updateMenuRecord(); this.el('start-button').focus({ preventScroll: true });
     }
     startRace(race) {
-      this.closeDialogs(); document.body.classList.add('racing');
+      this.closeDialogs(); document.body.classList.add('racing'); this.setTrack(race.track); this.applyDisplay(race.settings);
       this.visible('main-menu', false); this.visible('race-hud', true); this.visible('touch-controls', true);
       this.visible('toast', false); this.visible('pit-panel', false);
       this.visible('start-lights', true); this.el('start-lights').classList.remove('go');
-      this.text('start-caption', 'GET READY'); this.text('lights-hint', 'Hold the throttle. Wait for lights out.');
+      this.text('start-caption', 'GET READY'); this.text('lights-hint', race.settings.startType === 'rolling' ? 'Rolling launch · 60 km/h at lights out.' : 'Hold the throttle. Wait for lights out.');
       this.el('start-lights').querySelectorAll('i').forEach(light => light.classList.remove('lit'));
       this.el('pit-tire').value = race.settings.tire;
       this.visible('end-session-button', race.settings.mode !== 'race');
       this.text('hud-assists', race.settings.assists ? 'TC / ABS' : 'NO ASSISTS');
-      this.text('hud-weather', race.settings.weather === 'wet' ? 'WET / 18°C' : 'DRY / 26°C');
-      this.text('camera-label', 'CHASE CAM'); this.goUntil = 0; this.toastUntil = 0;
+      this.text('hud-weather', race.settings.weather === 'wet' ? 'WET / ' + (race.track.definition.temperature - 8) + '°C' : 'DRY / ' + race.track.definition.temperature + '°C');
+      this.text('camera-label', ({ chase: 'CHASE CAM', cockpit: 'COCKPIT', aerial: 'TV / AERIAL' })[race.settings.camera]); this.goUntil = 0; this.toastUntil = 0;
       this.sectors = [null, null, null]; this.lastSectorLap = -1;
       this.boardRows.clear(); this.el('leaderboard-rows').replaceChildren();
       race.cars.forEach(car => this.createBoardRow(car)); this.lastBoard = -1000;
@@ -167,7 +202,7 @@
       if (type === 'pause') this.openDialog('pause-dialog');
       if (type === 'resume') this.closeDialog('pause-dialog');
       if (type === 'impact') {
-        document.body.classList.remove('impact'); void document.body.offsetWidth; document.body.classList.add('impact');
+        if (race.settings.cameraShake && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) { document.body.classList.remove('impact'); void document.body.offsetWidth; document.body.classList.add('impact'); }
       }
       if (type === 'finish') { this.closeDialogs(); this.showResults(race); }
     }
@@ -177,7 +212,7 @@
       if (this.goUntil && now > this.goUntil) { this.visible('start-lights', false); this.goUntil = 0; }
       if (!race.player || race.state === 'menu') return;
       const car = race.player, settings = race.settings, order = race.standings();
-      this.text('hud-speed', Math.round(car.speed * 3.6).toString().padStart(3, '0'));
+      this.text('hud-speed', Math.round(car.speed * (settings.units === 'mph' ? 2.236936 : 3.6)).toString().padStart(3, '0'));
       this.text('hud-gear', car.reversing ? 'R' : car.gear);
       this.text('hud-position', order.indexOf(car) + 1); this.text('hud-grid', ' / ' + race.cars.length);
       this.text('hud-lap', settings.mode === 'race' ? Math.min(settings.laps, car.completedLaps + 1) : car.completedLaps + 1);
@@ -264,7 +299,7 @@
         ctx.beginPath(); for (let s = from; s <= to; s += 4) { const p = point(this.track.sample(s)); if (s === from) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); } ctx.stroke();
       }
       ctx.strokeStyle = '#548cbb'; ctx.lineWidth = 1.5; ctx.setLineDash([3, 4]); ctx.beginPath();
-      for (let s = this.track.length - 235; s < this.track.length + 225; s += 4) { const p = point(this.track.sample(s, this.track.pitOffset(M.mod(s, this.track.length)))); if (s === this.track.length - 235) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); } ctx.stroke(); ctx.setLineDash([]);
+      for (let s = this.track.pit.entry; s < this.track.length + this.track.pit.exit; s += 4) { const p = point(this.track.sample(s, this.track.pitOffset(M.mod(s, this.track.length)))); if (s === this.track.pit.entry) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); } ctx.stroke(); ctx.setLineDash([]);
       const start = point(this.track.sample(0)); ctx.fillStyle = '#f1f5f7'; ctx.fillRect(start.x - 3, start.y - 3, 6, 6);
       ctx.font = 'bold 9px Consolas,monospace'; ctx.fillStyle = '#adbbc5'; ctx.fillText('START', start.x + 10, start.y + 3);
       if (menu) {
@@ -288,11 +323,11 @@
     showResults(race) {
       const car = race.player, order = race.standings(), position = order.indexOf(car) + 1, solo = race.settings.mode !== 'race';
       this.visible('start-lights', false); this.visible('pit-panel', false); this.visible('touch-controls', false);
-      this.text('results-eyebrow', solo ? 'TIME ATTACK · SESSION SUMMARY' : 'CHEQUERED FLAG');
+      this.text('results-eyebrow', solo ? (race.settings.mode === 'practice' ? 'FREE PRACTICE · SESSION SUMMARY' : 'TIME ATTACK · SESSION SUMMARY') : 'CHEQUERED FLAG');
       this.el('results-title').replaceChildren(document.createTextNode(solo ? 'SESSION COMPLETE' : position === 1 ? 'VICTORY' : 'RACE COMPLETE'), Object.assign(document.createElement('span'), { textContent: '.' }));
-      this.text('results-description', solo ? car.completedLaps + ' completed lap' + (car.completedLaps === 1 ? '' : 's') + ' · ' + car.laps.filter(lap => lap.valid).length + ' valid · Best laps are saved locally.' : 'Azure Coast · ' + race.settings.laps + ' lap' + (race.settings.laps === 1 ? '' : 's') + ' · ' + race.settings.difficulty.toUpperCase() + ' AI · ' + (race.settings.weather === 'wet' ? 'Wet conditions' : 'Dry conditions'));
+      this.text('results-description', solo ? race.track.displayName + ' · ' + car.completedLaps + ' completed lap' + (car.completedLaps === 1 ? '' : 's') + ' · ' + car.laps.filter(lap => lap.valid).length + ' valid · Best laps are saved locally.' : race.track.displayName + ' · ' + race.settings.laps + ' lap' + (race.settings.laps === 1 ? '' : 's') + ' · ' + race.settings.difficulty.toUpperCase() + ' AI · ' + (race.settings.weather === 'wet' ? 'Wet conditions' : 'Dry conditions'));
       this.text('result-position', solo ? car.completedLaps + ' LAPS' : 'P' + position);
-      this.text('result-best', M.time(car.bestLap)); this.text('result-speed', Math.round(car.topSpeed) + ' km/h');
+      this.text('result-best', M.time(car.bestLap)); this.text('result-speed', Math.round(car.topSpeed * (race.settings.units === 'mph' ? 0.621371 : 1)) + (race.settings.units === 'mph' ? ' mph' : ' km/h'));
       this.text('result-penalty', '+' + car.penalty.toFixed(0) + 's');
       const body = this.el('results-rows'); body.replaceChildren();
       order.forEach((driver, index) => {

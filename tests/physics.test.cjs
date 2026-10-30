@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-for (const file of ['config', 'math', 'storage', 'circuit', 'physics', 'ai', 'race']) require(path.join(__dirname, '../js/', file + '.js'));
+for (const file of ['config', 'math', 'tracks', 'storage', 'circuit', 'physics', 'ai', 'race']) require(path.join(__dirname, '../js/', file + '.js'));
 const A = globalThis.Apex, dt = 1 / 120;
 const setup = overrides => {
   const settings = { ...A.CONFIG.defaults, ...overrides }, track = new A.Circuit();

@@ -1,47 +1,91 @@
-# APEX FORMULA
+# APEX FORMULA · v1.1
 
-A standalone, F1-inspired 3D open-wheel racing game made with **HTML, CSS, JavaScript, and Three.js**. All cars, track meshes, surface textures, signs, effects, and sound are generated locally. No build step, account, or online asset service is needed to play.
+An F1-inspired 3D open-wheel racer made with **HTML, CSS, JavaScript, and Three.js**. Four original circuits, forward and reverse layouts, physics-driven AI, and customizable race/car settings. All game geometry, textures, effects, branding, and audio are generated locally.
 
 ## Play
 
-**Double-click `index.html`** or open it in a current Chrome, Edge, Firefox, or Safari browser. Keep `css/`, `js/`, `assets/`, and `vendor/` beside it. Enable hardware acceleration/WebGL if the graphics cannot start.
+**Open `index.html` in your browser.** Keep `css/`, `js/`, `assets/`, and `vendor/` beside it. No build step or internet connection is required to play.
 
-Alternatively, with Node.js installed:
+Alternatively, with Node.js:
 
 ```sh
 npm start
 ```
 
-Then visit **http://localhost:8080**. The static server listens only on localhost. Set the `PORT` environment variable to use another port.
+Visit **http://localhost:8080**. Use a recent Chrome, Edge, Firefox, or Safari with WebGL and hardware acceleration enabled. On slower devices choose **Performance** graphics.
 
-Three.js is already included at `vendor/three.min.js`, with its MIT license. If that folder is missing, restore it with:
+If dependencies or the local Three.js runtime are missing:
 
 ```sh
 npm install
 npm run assets
 ```
 
-Internet access is needed only when installing dependencies, not while playing. There are no CDN requests or remote fonts in the game.
+Installation needs internet; gameplay does not. `vendor/three.min.js` and its MIT license are bundled. No CDN, remote font, or downloaded audio is used during play.
 
-## What is included
+## Circuits
 
-- **Grand Prix:** eight cars, five-light standing starts, selectable 1/3/5/10-lap races, three AI difficulty levels, lap/sector timing, classification, flags, track-limit penalties, recovery, and results.
-- **Time attack:** unlimited laps, locally saved personal-best laps and interpolated ghost replay, separate dry/wet and assisted/unassisted records. End the session from the pause menu.
-- **Vehicle physics:** a 120 Hz fixed-step, two-axle tire-force model with friction circles, aerodynamic drag/downforce, speed-sensitive steering, load transfer, TC/ABS assists, an eight-speed automatic/manual transmission, engine braking, ERS deployment/regeneration, slipstream, and DRS.
-- **Opponents:** use the same car physics; anticipate corners and braking distances, follow a racing line, avoid traffic, choose overtaking lanes, and request service when necessary.
-- **Car management:** tire compounds, temperature and wear, fuel use, collision damage, reduced performance from damage, and optional pit limiter.
-- **Pit stops:** select the next tire compound and request a stop. Auto-drive handles the entry, 80 km/h limiter, stopping in the box, tire replacement, repairs, refuelling/recharging, and pit exit. Player control returns after the merge.
-- **Original assets:** procedural Formula cars with exposed rotating wheels, suspension, front/rear wings, movable DRS flap, helmet, cockpit, halo, brake discs, number decals, and rear lights; a 2.69 km coastal circuit with 25 spline control corners, curbs, runoff, barriers, pit buildings/crew, grandstands, trees, ocean, mountains, and track signs.
-- **Presentation:** three cameras, rear-view key, live dashboard, telemetry, minimap, responsive touch controls, gamepad support, synthesized engine/opponent/tire/weather/impact audio, fullscreen, pause, and graphics quality settings.
+Select the circuit and direction in the garage. The arrows beside the selector cycle through tracks.
 
-This is a **sim-inspired arcade racer**, not a professional F1 simulator. It does not include real licensed teams, championship management, full suspension/aero CFD, official sporting regulations, or multiplayer. Pit refuelling is a gameplay feature, not a representation of current F1 race rules.
+| Circuit | Length | Character | Environment | DRS zones |
+| --- | --- | --- | --- | --- |
+| Azure Coast | 2.69 km | Balanced, technical | Coast, palms, ocean | 2 |
+| Dune International | 3.58 km | High speed, overtaking | Desert, dunes, oasis | 3 |
+| Alpine Ring | 3.04 km | Flowing, high-downforce | Forest and snowy mountain scenery | 2 |
+| Metro Harbour | 2.61 km | Precise, stop-and-go | City skyline and urban surfaces | 1 |
+
+Every circuit supports **forward and reverse**, with the start/finish, pit lane, AI, DRS, maps, lap timing, and ghosts generated for the selected direction. These are fictional tracks, not licensed real-world circuits. The displayed bend count is the number of spline control bends, not an official numbered-corner count. Roads are flat; mountain scenery does not imply a modeled elevation profile.
+
+## Modes
+
+- **Grand Prix:** selectable 1/3/5/10/20-lap races with 0/1/3/5/7 AI opponents, standing or 60 km/h rolling launches, front/middle/back/random grid position, three AI difficulties, race flags, penalties, and results.
+- **Time Attack:** unlimited solo laps, local personal-best records, and an optional interpolated ghost of the matching record. End the session from the pause menu.
+- **Free Practice:** unlimited laps with optional AI traffic. Learn a layout, try setups, and visit the pits without a lap-count finish.
+
+## More Options
+
+Open **More Options** in the garage. Settings are saved locally and grouped into four tabs.
+
+### Race
+
+- Start position and standing/rolling launch.
+- Day, golden-hour sunset, or night lighting; dry/wet weather remains in the garage.
+- Full/reduced/off damage; reduced damage applies 35% of normal accumulation.
+- Normal/3×/off tire wear.
+- Fuel consumption on/off.
+- Race time penalties on/off. Invalid laps outside track limits remain invalid even with penalties disabled.
+- Car collisions on/off. Barrier collisions remain active; disabling traffic collisions also removes AI avoidance of other cars.
+
+### Car setup
+
+- Six player liveries: Apex Lime, Scarlet, Aqua, Papaya, Violet, Silver.
+- Balanced / low-drag / high-downforce aero. Low drag sacrifices corner loading for straight-line speed; high downforce adds grip and drag.
+- Front brake bias between 54% and 65%.
+- Garage settings include tire compound, automatic/manual gears, and TC+ABS assists.
+
+Physics setup and race rules apply to **all cars**, avoiding an artificial player-only advantage. Personal-best records are separated by track, direction, aero, brake bias, and rule/resource settings. Default Azure records from the earlier game retain their original key.
+
+### Display
+
+- Chase, cockpit, or TV/aerial camera; cycle in-race with C.
+- Field-of-view offset.
+- Full/minimal HUD, km/h or mph, optional minimap and FPS counter.
+- Suggested racing line: green for flowing sections, yellow to prepare, red for upcoming tighter bends. It is advisory, not auto-steering or a guaranteed braking point.
+- Optional time-attack ghost, camera vibration, and impact flash. Reduced-motion browser preferences are respected.
+
+### Controls
+
+- Steering response: 0.6×–1.5×. Lower is smoother; higher reacts faster.
+- Standard-gamepad dead zone: 5%–25%.
+
+**During a paused session**, Display & Control Options are editable immediately. Race rules, circuit, time of day, livery, and physical setup are locked until you return to the garage. Reset Options restores defaults while keeping your selected circuit/direction.
 
 ## Controls
 
 | Action | Keyboard |
 | --- | --- |
 | Accelerate / brake | W / S or Up / Down |
-| Steer | A / D or Left / Right |
+| Steer left / right | A / D or Left / Right |
 | ERS boost | Hold Space |
 | DRS | Hold Shift when available |
 | Manual downshift / upshift | Q / E |
@@ -49,75 +93,85 @@ This is a **sim-inspired arcade racer**, not a professional F1 simulator. It doe
 | Manual pit limiter | L |
 | Change camera | C |
 | Rear view | Hold V |
-| Recover to circuit | R |
+| Recover car | R |
 | Pause / resume | Escape |
+| Open options | O |
 | Racing guide | F1 |
 | Mute / unmute | M |
 | Fullscreen | F |
 
-Hold brake at a standstill for a moment to engage reverse. Release brake, stop, and use the accelerator to return to forward drive.
+Hold brake while stationary to reverse. Release, stop, then accelerate to resume forward drive. Left/right inputs keep the corrected steering convention across keyboard, touch, and gamepad.
 
-**Standard gamepad:** left stick steers; RT accelerates; LT brakes; A deploys ERS; B activates DRS; X changes camera; Y is rear view; LB/RB shift; Start pauses; Back recovers. Click into the game and press a controller button so the browser detects it.
+**Standard gamepad:** left stick steers; RT/LT accelerate/brake; A deploys ERS; B activates DRS; X changes camera; Y is rear view; LB/RB shift; Start pauses; Back recovers. Click into the game and press a controller button so the browser detects it.
 
-**Touch:** use the on-screen arrows and pedals; ERS and DRS can be held alongside the accelerator. Landscape is recommended on phones.
+**Touch:** use the on-screen arrows, pedals, ERS, and DRS. Landscape is recommended on phones. Options and circuit selection are also touch-compatible.
 
-## Driving tips
+## Driving, physics, and pits
 
-1. Brake before a tight corner while the car is straight. Ease off the brake as you turn, then apply the throttle progressively.
-2. Holding a steering key gives increasingly strong steering. Tap or pulse it for fast bends instead of holding full lock.
-3. TC and ABS help manage grip but do not auto-steer. Turn them off for a more demanding handling model.
-4. Wets are best in rain; soft tires offer more grip but wear faster. Gravel has much less grip.
-5. ERS works under throttle and regenerates while braking. DRS is restricted to marked zones; Grand Prix eligibility starts on lap 2 with a close car ahead. Rain disables it.
-6. Request a pit before reaching the final section of the circuit. Requests made after entry carry over to the next lap.
-7. Recovery invalidates the lap and adds 3 seconds in races. Extended high-speed excursions add 5 seconds. Lap timing requires forward circuit progress and checkpoints.
+Physics runs at a **120 Hz fixed step** using two-axle tire forces and friction circles. Braking and cornering share grip. The model includes downforce/drag, weight transfer, speed-sensitive steering, automatic/manual eight-speed gears, TC/ABS, engine braking, ERS deployment/regeneration, slipstream, tire temperature/wear, fuel use, damage, and capsule car collisions. AI anticipates curvature and braking distances, follows a line, avoids traffic, and selects passing lanes using the same vehicle model.
+
+Brake mostly in a straight line before a tight corner, release brake pressure as you turn, and apply the throttle progressively. Full-lock steering can overwhelm the tires. Choose wets in rain; gravel has less grip. Softs are faster but wear sooner; mediums are balanced; hards last longer.
+
+ERS adds power while held under throttle and regenerates during braking. DRS is available in marked zones, disabled in rain, and restricted in races from lap 2 to cars close to an opponent ahead. It is a sim-inspired approximation, not the complete official detection/regulation system.
+
+Choose the next pit tire compound and press **P** before the pit entry near the final section. Auto-drive handles entry, the 80 km/h limiter, stopping, tire replacement, repairs, fuel/energy replenishment, and exit. Control returns after the merge. A late pit request carries over to the next lap.
+
+Recovery invalidates the lap and adds 3 seconds in races when penalties are enabled. Extended fast excursions add 5 seconds. Valid lap timing requires forward circuit progress and checkpoints.
 
 ## Files
 
 ```text
-index.html             Garage, HUD, controls, and dialogs
-css/styles.css         Responsive styling
-js/config.js           Vehicle, teams, track, tires, and defaults
-js/math.js             Math, random, and timing helpers
-js/circuit.js          Track sampling, nearest projection, pits, DRS
-js/physics.js          Tire forces, powertrain, resources, collisions
-js/ai.js               AI driving and traffic decisions
-js/input.js            Keyboard, gamepad, touch, focus handling
-js/assets.js           Procedural models and textures
-js/renderer.js         World, scenery, cameras, weather, effects
-js/audio.js            Web Audio sound synthesis
-js/storage.js          Local settings, records, and ghosts
-js/race.js             Starts, laps, sectors, rules, pits, sessions
-js/ui.js               Menu, live HUD, maps, notifications, results
-js/main.js             Initialization, game loop, and actions
-assets/                Original SVG branding and circuit artwork
-vendor/                Local Three.js runtime and license
-tools/serve.cjs         Dependency-free local HTTP server
-tools/vendor.cjs        Restore the local Three.js runtime
-tools/generate-assets.cjs  Regenerate original SVG assets
-tests/                 Physics and browser integration tests
+index.html                 Garage, HUD, settings, guide, results
+css/styles.css             Core responsive styling
+css/options.css            Circuit selector and options panels
+js/config.js               Settings validation, vehicle/setup data
+js/tracks.js               Four original track definitions
+js/math.js                  Math, timing, deterministic random helpers
+js/circuit.js               Sampling, projections, directions, pits, DRS
+js/physics.js               Tire forces, powertrain, resources, collisions
+js/ai.js                    Racing lines, braking, overtaking, pit driving
+js/input.js                 Keyboard/touch/gamepad controls
+js/assets.js                Procedural cars/textures and asset disposal
+js/renderer.js              Themed worlds, cameras, weather, lighting
+js/audio.js                 Web Audio engine, tire, opponent, race sound
+js/storage.js               Validated saved settings and isolated records
+js/race.js                  Grid, starts, lap timing, rules, pit service
+js/ui.js                    Menus, maps, HUD, notifications, results
+js/main.js                  Initialization, loop, switching, actions
+assets/tracks/*.svg         Original maps generated from circuit samples
+vendor/                    Local Three.js runtime and MIT license
+tools/serve.cjs             Local static HTTP server
+tools/vendor.cjs            Restore bundled Three.js
+tools/generate-assets.cjs   Regenerate branding and circuit SVGs
+tests/                     Physics, circuits, options, browser tests
 ```
 
-Scripts use classic deferred JavaScript instead of ES-module imports so `file://` execution works. `globalThis.Apex` is the shared namespace; the active game is available as `Apex.game` for development/diagnostics.
+Classic deferred scripts use `globalThis.Apex`, supporting direct `file://` execution without ES-module import restrictions. Development diagnostics are available through `Apex.game`. No Playwright dependency is needed to play.
 
-## Tests and development
+## Validate and test
 
 ```sh
-npm install
 npm test
 npm run test:browser
+node tools/validate.cjs
 ```
 
-Browser tests use Playwright with an installed Chromium/Chrome/Edge browser. If needed, set `BROWSER_PATH` to the browser executable, or install a test browser with `npx playwright install chromium`. Test screenshots are written to `tests/artifacts/`. The game's runtime has no Playwright dependency.
+Physics tests cover steering directions, car behavior, all forward/reverse circuit geometry, AI laps, wet handling, pit service, race options, and record isolation. Browser tests cover original controls plus multi-track switching, options, persistent settings, pause-time editing, and touch layouts. Screenshots are written to `tests/artifacts/`.
+
+Browser tests use Playwright with an installed Chromium/Chrome/Edge. Set `BROWSER_PATH` if necessary, or run `npx playwright install chromium`. Internet is required only for installation.
 
 ## Troubleshooting
 
-- **Black screen / graphics error:** use a modern browser with WebGL and hardware acceleration; try Performance graphics. The loading error panel reports missing modules or graphics failures.
-- **No sound:** click Lights Out or the sound button; browsers require user interaction before audio can start. Check mute and the volume slider in the pause menu.
-- **Low frame rate:** choose Balanced or Performance graphics, close GPU-heavy tabs, and reduce display resolution. Physics uses bounded fixed steps and pauses on focus loss.
-- **Unresponsive driving keys:** close any dialog and move focus away from a select/input. Click the canvas and resume. The game pauses when the window loses focus.
-- **Records not saved:** allow local storage. Private browsing or restrictive `file://` policies may disable persistence; the game still runs. Use `npm start` for a consistent localhost origin.
-- **Pit request not taking over immediately:** auto-drive starts at the marked pit entry near the final section, not when P is pressed.
+- **Graphics cannot start:** enable WebGL/hardware acceleration; try a current browser and Performance graphics. Keep every linked file with `index.html`.
+- **No sound:** click Lights Out or the sound icon to unlock audio; check mute and pause-menu volume.
+- **Low FPS:** choose Balanced/Performance graphics and close GPU-heavy tabs.
+- **Keys stop responding:** close dialogs and move focus away from select/input controls. Resume after returning focus; the game pauses on window blur.
+- **Records/settings do not persist:** allow local storage. Private or restrictive `file://` policies can disable it; the game continues without persistence. `npm start` provides a stable localhost origin.
+- **Old interface after updates:** hard-reload with Ctrl+F5.
+- **Pit request seems inactive:** auto-drive starts at the track's pit entry, not immediately when P is pressed.
 
-## Credits
+## Scope and credits
 
-Original game code, geometry, textures, branding, and synthesized sound created for this project. Three.js is used under its MIT license (`vendor/THREE-LICENSE.txt`). Playwright is a development-only testing dependency. APEX FORMULA is independently made and is not affiliated with Formula 1, the FIA, or any racing team.
+This is a **sim-inspired arcade game**, not a professional F1 simulator. It does not include licensed teams/circuits, online multiplayer, championship management, full suspension/CFD, exact F1 sporting rules, or a complete pace-lap simulation. Rolling starts release cars at speed after the countdown. Night driving assistance and pit refuelling are gameplay features, not current F1 rules or car equipment.
+
+Original geometry, textures, track layouts, branding, and sound are generated locally. Three.js is MIT-licensed (`vendor/THREE-LICENSE.txt`). Playwright is development-only. APEX FORMULA is independently made and is not affiliated with Formula 1, the FIA, or racing teams.

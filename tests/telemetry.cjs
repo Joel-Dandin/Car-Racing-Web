@@ -1,5 +1,5 @@
 'use strict';
-for (const f of ['config','math','circuit','physics','ai']) require('../js/' + f + '.js');
+for (const f of ['config','math','tracks','circuit','physics','ai']) require('../js/' + f + '.js');
 const A = globalThis.Apex, t = new A.Circuit(), dt=1/120;
 let c = new A.Vehicle(A.CONFIG.teams[0],0,t,A.CONFIG.defaults); c.placeOnTrack(t,25);
 for(let i=0;i<120*5;i++){c.step(dt,{throttle:1},t);if(i%120===119) console.log('launch',i/120,c.speed*3.6,c.gear,c.offset,c.damage);}

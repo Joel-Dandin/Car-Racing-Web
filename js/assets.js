@@ -173,6 +173,20 @@
       }
       old.forEach(g => g.dispose());
     }
+    release(root) {
+      const shared = new Set(this.cache.values()), geometry = new Set(), materials = new Set(), textures = new Set();
+      root.traverse(object => {
+        if (object.geometry) geometry.add(object.geometry);
+        if (object.material) for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
+          if (shared.has(material)) continue;
+          materials.add(material);
+          for (const key of ['map', 'normalMap', 'roughnessMap', 'emissiveMap']) if (material[key]) textures.add(material[key]);
+        }
+      });
+      geometry.forEach(g => g.dispose()); materials.forEach(m => m.dispose()); textures.forEach(t => t.dispose());
+      this.textures = this.textures.filter(t => !textures.has(t));
+      root.removeFromParent(); root.clear();
+    }
     dispose() { this.cache.forEach(m => m.dispose()); this.textures.forEach(t => t.dispose()); }
   }
   A.Assets = Assets;

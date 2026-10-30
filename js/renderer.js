@@ -14,7 +14,8 @@
       this.cameraNames = ['CHASE CAM', 'COCKPIT', 'TV / AERIAL']; this.cameraReady = false;
       this.lookTarget = new T.Vector3(); this.cameraGoal = new T.Vector3(); this.lookGoal = new T.Vector3();
       this.weather = 'dry'; this.menu = true; this.time = 0; this.menuOrbit = 0;
-      this.buildLighting(); this.buildWorld(); this.buildParticles();
+      this.options = { ...A.CONFIG.defaults }; this.showroomLivery = 'lime';
+      this.buildLighting(); this.createWorld(); this.buildParticles();
       this.showroomCar = this.assets.car(A.CONFIG.teams[0]); this.scene.add(this.showroomCar);
       this.showroomCar.position.set(0, 0.1, 0); this.showroomCar.rotation.y = -0.38;
       this.showroom = new T.Group(); this.scene.add(this.showroom);
@@ -31,6 +32,53 @@
       this.sun.shadow.camera.top = 65; this.sun.shadow.camera.bottom = -65; this.sun.shadow.camera.near = 10; this.sun.shadow.camera.far = 650;
       this.sun.shadow.bias = -0.00035; this.sun.shadow.normalBias = 0.025;
       this.scene.add(this.sun); this.scene.add(this.sun.target);
+      this.headlight = new T.SpotLight('#dfeaff', 0, 150, Math.PI / 5, 0.65, 1.1);
+      this.scene.add(this.headlight); this.scene.add(this.headlight.target);
+    }
+    createWorld() {
+      const previous = new Set(this.scene.children);
+      this.buildWorld(); this.buildRacingLine(); this.buildCircuitLights();
+      this.world = new T.Group(); this.world.name = 'circuit-' + this.track.id + '-' + this.track.direction;
+      for (const child of this.scene.children.slice()) if (!previous.has(child)) this.world.add(child);
+      this.scene.add(this.world);
+    }
+    setTrack(track) {
+      if (this.track.id === track.id && this.track.direction === track.direction) { this.track = track; return; }
+      this.assets.release(this.world); this.track = track; this.createWorld();
+      this.cameraReady = false; this.setWeather(this.weather);
+    }
+    applyOptions(settings) {
+      this.options = { ...A.CONFIG.defaults, ...settings }; this.setQuality(this.options.quality);
+      this.racingLine.visible = this.options.racingLine && !this.menu;
+      if (this.showroomCar && this.showroomLivery !== this.options.livery) {
+        this.assets.release(this.showroomCar);
+        const paint = A.CONFIG.liveries[this.options.livery];
+        this.showroomCar = this.assets.car({ ...A.CONFIG.teams[0], color: paint.color, accent: paint.accent });
+        this.showroomCar.position.set(0, 0.1, 0); this.showroomCar.rotation.y = -0.38;
+        this.showroomCar.visible = this.menu; this.scene.add(this.showroomCar); this.showroomLivery = this.options.livery;
+      }
+      this.setWeather(this.menu ? 'dry' : this.options.weather);
+    }
+    buildRacingLine() {
+      const positions = [];
+      for (let s = 0; s < this.track.length; s += 7) {
+        const p = this.track.sample(s, Math.sign(this.track.sample(s).curvature) * 1.25);
+        const k = Math.abs(this.track.sample(s + 45).curvature);
+        positions.push({ x: p.x, z: p.z, y: 0.071, yaw: p.yaw, color: k > 0.013 ? '#ff765c' : k > 0.006 ? '#ffd956' : '#b4f26c' });
+      }
+      this.racingLine = this.instances(new T.BoxGeometry(0.24, 0.01, 5.6), new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.8, depthWrite: false }), positions);
+      this.racingLine.visible = false;
+    }
+    buildCircuitLights() {
+      const posts = [], lamps = [];
+      for (let s = 15; s < this.track.length; s += 70) {
+        const p = this.track.sample(s, -this.track.wall - 1.5);
+        posts.push({ x: p.x, z: p.z, y: 4, yaw: p.yaw });
+        lamps.push({ x: p.x, z: p.z, y: 8.1, yaw: p.yaw });
+      }
+      this.instances(new T.CylinderGeometry(0.075, 0.12, 8, 6), this.assets.material('#526574', 0.7, 0.4), posts);
+      this.lampMaterial = new T.MeshStandardMaterial({ color: '#c9dff1', emissive: '#cfdfed', emissiveIntensity: 0.15 });
+      this.instances(new T.BoxGeometry(0.45, 0.16, 1.05), this.lampMaterial, lamps);
     }
     strip(from, to, centerOffset, width, y, material, step = 2.5, colored = false) {
       const vertices = [], uv = [], indices = [], colors = [];
@@ -62,28 +110,29 @@
     }
     buildWorld() {
       const assets = this.assets, track = this.track;
-      const grassTexture = assets.surface('grass'); grassTexture.repeat.set(450, 450);
-      const ground = new T.Mesh(new T.PlaneGeometry(7000, 7000), new T.MeshStandardMaterial({ map: grassTexture, color: '#b2c2a8', roughness: 1 })); ground.rotation.x = -Math.PI / 2; ground.position.y = -0.08; ground.receiveShadow = true; this.scene.add(ground);
+      const theme = track.definition.theme;
+      const grassTexture = assets.surface(theme === 'desert' ? 'gravel' : theme === 'city' ? 'road' : 'grass'); grassTexture.repeat.set(450, 450);
+      const ground = new T.Mesh(new T.PlaneGeometry(7000, 7000), new T.MeshStandardMaterial({ map: grassTexture, color: theme === 'desert' ? '#f1d0a3' : theme === 'city' ? '#9ba5ae' : theme === 'alpine' ? '#b3c9b2' : '#b2c2a8', roughness: 1 })); ground.rotation.x = -Math.PI / 2; ground.position.y = -0.08; ground.receiveShadow = true; this.scene.add(ground);
       const gravelTexture = assets.surface('gravel');
       const gravelMaterial = new T.MeshStandardMaterial({ map: gravelTexture, roughness: 1, color: '#ded4bf' });
-      this.strip(0, track.length, 0, 38, -0.015, gravelMaterial);
+      this.strip(0, track.length, 0, track.wall * 2, -0.015, gravelMaterial);
       const roadTexture = assets.surface('road');
       this.roadMaterial = new T.MeshStandardMaterial({ map: roadTexture, roughness: 0.88, metalness: 0.04, color: '#d2d8da' });
-      this.strip(0, track.length, 0, A.CONFIG.track.width, 0.01, this.roadMaterial);
+      this.strip(0, track.length, 0, track.halfWidth * 2, 0.01, this.roadMaterial);
       const curbMaterial = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.78 });
       for (const side of [-1, 1]) {
         this.strip(0, track.length, side * (track.halfWidth + 0.56), 1.12, 0.04, curbMaterial, 2.25, true);
         this.strip(0, track.length, side * (track.halfWidth - 0.18), 0.16, 0.025, assets.material('#e1e4da', 0.94, 0));
       }
-      this.strip(track.length - 235, track.length + 225, s => track.pitOffset(M.mod(s, track.length)), 4.85, 0.027, assets.material('#5c6467', 0.88, 0.04));
-      this.strip(track.length - 225, track.length + 218, s => track.pitOffset(M.mod(s, track.length)) + 2.43, 0.13, 0.034, assets.material('#e9c541', 0.9, 0));
+      this.strip(track.pit.entry, track.length + track.pit.exit, s => track.pitOffset(s), track.pit.width, 0.027, assets.material('#5c6467', 0.88, 0.04));
+      this.strip(track.pit.entry + 10, track.length + track.pit.exit - 7, s => track.pitOffset(s) + track.pit.width / 2, 0.13, 0.034, assets.material('#e9c541', 0.9, 0));
       this.buildBarriers(); this.buildGrid(); this.buildPits(); this.buildScenery();
       const oceanTexture = assets.canvasTexture(256, 256, (ctx, w, h) => {
         ctx.fillStyle = '#247e94'; ctx.fillRect(0, 0, w, h);
         const random = M.rng(37); for (let i = 0; i < 140; i++) { ctx.strokeStyle = `rgba(182,233,241,${random() * 0.16})`; ctx.beginPath(); const y = random() * h; ctx.moveTo(0, y); ctx.bezierCurveTo(85, y - 5, 155, y + 5, w, y); ctx.stroke(); }
       }); oceanTexture.wrapS = oceanTexture.wrapT = T.RepeatWrapping; oceanTexture.repeat.set(14, 35);
-      this.ocean = new T.Mesh(new T.PlaneGeometry(2400, 6000), new T.MeshStandardMaterial({ map: oceanTexture, color: '#86c9cc', roughness: 0.35, metalness: 0.25 })); this.ocean.rotation.x = -Math.PI / 2; this.ocean.position.set(1680, -1.4, -150); this.scene.add(this.ocean);
-      const beach = new T.Mesh(new T.PlaneGeometry(85, 5700), assets.material('#cebea0', 1, 0)); beach.rotation.x = -Math.PI / 2; beach.position.set(452, -0.04, -100); this.scene.add(beach);
+      this.ocean = new T.Mesh(new T.PlaneGeometry(2400, 6000), new T.MeshStandardMaterial({ map: oceanTexture, color: '#86c9cc', roughness: 0.35, metalness: 0.25 })); this.ocean.rotation.x = -Math.PI / 2; this.ocean.position.set(track.bounds.maxX + 1250, -1.4, -150); this.ocean.visible = theme === 'coast' || theme === 'city'; this.scene.add(this.ocean);
+      const beach = new T.Mesh(new T.PlaneGeometry(85, 5700), assets.material('#cebea0', 1, 0)); beach.rotation.x = -Math.PI / 2; beach.position.set(track.bounds.maxX + 62, -0.04, -100); beach.visible = theme === 'coast'; this.scene.add(beach);
       const skyTexture = assets.canvasTexture(4, 256, (ctx, w, h) => { const gradient = ctx.createLinearGradient(0, 0, 0, h); gradient.addColorStop(0, '#4185b5'); gradient.addColorStop(0.5, '#9ccbdc'); gradient.addColorStop(0.7, '#d2e0df'); gradient.addColorStop(1, '#b0c1b5'); ctx.fillStyle = gradient; ctx.fillRect(0, 0, w, h); });
       this.sky = new T.Mesh(new T.SphereGeometry(4200, 24, 16), new T.MeshBasicMaterial({ map: skyTexture, side: T.BackSide, depthWrite: false, fog: false })); this.scene.add(this.sky);
       this.buildTrackSigns();
@@ -107,7 +156,7 @@
     }
     buildGrid() {
       const finishTexture = this.assets.canvasTexture(512, 64, (ctx, w, h) => { const size = 32; for (let y = 0; y < h; y += size) for (let x = 0; x < w; x += size) { ctx.fillStyle = (x / size + y / size) % 2 ? '#172127' : '#faf7e8'; ctx.fillRect(x, y, size, size); } });
-      const start = this.track.sample(0), line = new T.Mesh(new T.PlaneGeometry(17.5, 2), new T.MeshStandardMaterial({ map: finishTexture, roughness: 0.85 }));
+      const start = this.track.sample(0), line = new T.Mesh(new T.PlaneGeometry(this.track.halfWidth * 2 - 0.5, 2), new T.MeshStandardMaterial({ map: finishTexture, roughness: 0.85 }));
       line.rotation.set(-Math.PI / 2, 0, -start.yaw); line.position.set(start.x, 0.043, start.z); this.scene.add(line);
       const marks = [];
       for (let slot = 0; slot < 12; slot++) {
@@ -120,7 +169,7 @@
       const metal = this.assets.material('#49535a', 0.6, 0.6);
       for (const side of [-1, 1]) this.assets.box(this.gantry, 0.5, 8.4, 0.6, side * 10.9, 4.2, 0, metal);
       this.assets.box(this.gantry, 22.4, 0.65, 0.65, 0, 8.1, 0, metal);
-      const banner = new T.Mesh(new T.PlaneGeometry(18, 2.1), new T.MeshBasicMaterial({ map: this.assets.label('AZURE COAST  /  APEX FORMULA', '#162631', '#daff3e', 2048, 256), side: T.DoubleSide })); banner.rotation.y = Math.PI; banner.position.set(0, 7.1, -0.38); this.gantry.add(banner);
+      const banner = new T.Mesh(new T.PlaneGeometry(18, 2.1), new T.MeshBasicMaterial({ map: this.assets.label(this.track.name.toUpperCase() + '  /  APEX FORMULA', '#162631', '#daff3e', 2048, 256), side: T.DoubleSide })); banner.rotation.y = Math.PI; banner.position.set(0, 7.1, -0.38); this.gantry.add(banner);
       this.gantryLights = [];
       const bank = new T.Group(); this.gantry.add(bank); bank.position.set(0, 5.25, -0.15); this.assets.box(bank, 3.1, 0.73, 0.35, 0, 0, 0, this.assets.material('#12171c'));
       for (let i = 0; i < 5; i++) { const light = new T.Mesh(new T.SphereGeometry(0.22, 10, 8), new T.MeshStandardMaterial({ color: '#31161b', emissive: '#ff1238', emissiveIntensity: 0 })); light.scale.z = 0.35; light.position.set((i - 2) * 0.57, 0, -0.21); bank.add(light); this.gantryLights.push(light); }
@@ -128,7 +177,7 @@
     buildPits() {
       const pits = new T.Group(); this.scene.add(pits);
       for (let i = 0; i < 7; i++) {
-        const p = this.track.sample(-47 + i * 28, 33), building = new T.Group(); building.position.set(p.x, 0, p.z); building.rotation.y = p.yaw; pits.add(building);
+        const p = this.track.sample(-47 + i * 28, this.track.pit.offset + 18.7), building = new T.Group(); building.position.set(p.x, 0, p.z); building.rotation.y = p.yaw; pits.add(building);
         this.assets.box(building, 16, 5.8, 26, 0, 2.9, 0, this.assets.material('#d4d6cd', 0.93, 0));
         this.assets.box(building, 17.5, 0.4, 27, 0, 5.95, 0, this.assets.material('#3b4c55', 0.6, 0.3));
         this.assets.box(building, 0.14, 3.2, 10, -8.08, 1.65, 0, this.assets.material('#1c2c37', 0.83, 0.2));
@@ -138,7 +187,7 @@
         const sign = new T.Mesh(new T.PlaneGeometry(11, 0.75), new T.MeshBasicMaterial({ map: this.assets.label(i === 3 ? 'APEX  /  BOX 07' : team.short + '  MOTORSPORT', '#1a2832', team.color, 1024, 128) })); sign.position.set(-8.19, 3.35, 0); sign.rotation.y = -Math.PI / 2; building.add(sign);
         for (const z of [-7, 7]) this.assets.box(building, 0.5, 3.7, 0.5, -8.3, 1.85, z, this.assets.material('#c6cdd0', 0.8, 0.1));
       }
-      this.pitCrew = new T.Group(); const box = this.track.sample(58, 14.3); this.pitCrew.position.set(box.x, 0, box.z); this.pitCrew.rotation.y = box.yaw; this.scene.add(this.pitCrew);
+      this.pitCrew = new T.Group(); const box = this.track.sample(this.track.pit.box, this.track.pit.offset); this.pitCrew.position.set(box.x, 0, box.z); this.pitCrew.rotation.y = box.yaw; this.scene.add(this.pitCrew);
       const paint = this.assets.material('#daff3e', 0.8, 0), helmet = this.assets.material('#17222b', 0.35, 0.1);
       for (const [x, z] of [[-1.7, 1.6], [1.7, 1.6], [-1.7, -1.6], [1.7, -1.6], [0, 3.1], [0, -3.1]]) {
         const person = new T.Group(); person.position.set(x, 0, z); this.pitCrew.add(person);
@@ -147,28 +196,37 @@
         for (const side of [-1, 1]) { this.assets.box(person, 0.13, 0.54, 0.14, side * 0.12, 0.31, 0, helmet); this.assets.box(person, 0.13, 0.44, 0.14, side * 0.27, 0.82, 0, paint); }
       }
       this.pitCrew.visible = false;
-      const marks = [], p = this.track.sample(58, 14.3);
+      const marks = [], p = this.track.sample(this.track.pit.box, this.track.pit.offset);
       for (const side of [-1, 1]) marks.push({ x: p.x + p.nx * side * 2, z: p.z + p.nz * side * 2, y: 0.045, yaw: p.yaw });
       this.instances(new T.BoxGeometry(0.08, 0.025, 6.5), paint, marks);
     }
     buildScenery() {
-      const assets = this.assets, random = M.rng(94);
+      const assets = this.assets, theme = this.track.definition.theme, random = M.rng(this.track.definition.seed);
       const mountain = [];
-      for (let i = 0; i < 24; i++) mountain.push({ x: -650 - random() * 1700, z: -1700 + random() * 3400, y: 90 + random() * 130, sx: 1 + random() * 3, sy: 0.6 + random() * 1.6, sz: 1 + random() * 2.8, yaw: random() * Math.PI, color: ['#738980', '#849788', '#5f8071'][i % 3] });
-      this.instances(new T.ConeGeometry(220, 380, 7), assets.material('#ffffff', 1, 0), mountain);
+      for (let i = 0; i < 24; i++) mountain.push({ x: this.track.bounds.minX - 1000 - random() * 1700, z: -1700 + random() * 3400, y: 90 + random() * 130, sx: 1 + random() * 3, sy: 0.6 + random() * 1.6, sz: 1 + random() * 2.8, yaw: random() * Math.PI, color: (theme === 'desert' ? ['#bc906a', '#cba075', '#9d7757'] : ['#738980', '#849788', '#5f8071'])[i % 3] });
+      const mountains = this.instances(new T.ConeGeometry(220, 380, 7), assets.material('#ffffff', 1, 0), mountain);
+      mountains.visible = theme !== 'city';
+      if (theme === 'alpine') this.instances(new T.ConeGeometry(75, 140, 7), assets.material('#dfe7ed', 1, 0), mountain.map(p => ({ ...p, y: p.y + 112 * p.sy })));
+      if (theme === 'desert') {
+        const dunes = []; for (let i = 0; i < 100; i++) {
+          const d = { x: -1100 + random() * 2700, z: -1900 + random() * 3500, y: -20, sx: 1.5 + random() * 2, sy: 0.15 + random() * 0.15, sz: 0.8 + random() * 2 };
+          if (this.track.project(d.x, d.z).distance > 115 * Math.max(d.sx, d.sz) + this.track.wall + 50) dunes.push(d);
+        }
+        this.instances(new T.SphereGeometry(115, 12, 7), assets.material('#d9b27d', 1, 0), dunes);
+      }
       const treeTrunks = [], treeCrowns = [];
-      for (let i = 0; i < 250; i++) {
-        const x = -430 + random() * 860, z = -600 + random() * 1170;
+      for (let i = 0; i < (theme === 'desert' ? 35 : theme === 'city' ? 80 : 250); i++) {
+        const b = this.track.bounds; const x = b.minX - 90 + random() * (b.maxX - b.minX + 180), z = b.minZ - 100 + random() * (b.maxZ - b.minZ + 200);
         const p = this.track.project(x, z); if (p.distance < 37 || (p.s < 180 && p.offset > 0 && p.offset < 65)) continue;
         const scale = 0.6 + random() * 0.65;
         treeTrunks.push({ x, z, y: 1.6 * scale, sx: scale, sy: scale, sz: scale });
         treeCrowns.push({ x, z, y: 4.3 * scale, sx: scale, sy: scale, sz: scale, yaw: random() * 6, color: i % 3 === 0 ? '#3c654b' : '#527957' });
       }
       this.instances(new T.CylinderGeometry(0.18, 0.26, 3.3, 7), assets.material('#6d5948', 1, 0), treeTrunks);
-      this.instances(new T.IcosahedronGeometry(2.5, 0), assets.material('#ffffff', 1, 0), treeCrowns);
+      this.instances(theme === 'alpine' ? new T.ConeGeometry(2.2, 6.8, 7) : new T.IcosahedronGeometry(2.5, 0), assets.material('#ffffff', 1, 0), treeCrowns);
       const palms = new T.Group(); this.scene.add(palms);
-      for (let i = 0; i < 25; i++) {
-        const x = 413 + random() * 48, z = -480 + random() * 930;
+      for (let i = 0; i < (theme === 'alpine' ? 0 : 25); i++) {
+        const x = this.track.bounds.maxX + 20 + random() * 48, z = this.track.bounds.minZ + random() * (this.track.bounds.maxZ - this.track.bounds.minZ);
         if (this.track.project(x, z).distance < 29) continue;
         const height = 7 + random() * 4;
         assets.cylinder(palms, 0.13, 0.26, height, x, height / 2, z, assets.material('#807263', 1, 0), 7);
@@ -178,10 +236,10 @@
         }
       }
       const buildings = [];
-      for (let i = 0; i < 30; i++) { const x = -100 + random() * 450, z = 510 + random() * 350, h = 15 + random() * 90; buildings.push({ x, z, y: h / 2, sx: 0.7 + random(), sy: h / 30, sz: 0.7 + random(), color: ['#d6d6c9', '#a4b6b7', '#b8c8ca', '#d6cbb5'][i % 4] }); }
+      for (let i = 0; i < (theme === 'city' ? 85 : theme === 'alpine' ? 12 : 30); i++) { const x = this.track.bounds.minX + random() * (this.track.bounds.maxX - this.track.bounds.minX + 100), z = this.track.bounds.maxZ + 90 + random() * 350, h = theme === 'alpine' ? 8 + random() * 13 : 15 + random() * (theme === 'city' ? 160 : 90); buildings.push({ x, z, y: h / 2, sx: 0.7 + random(), sy: h / 30, sz: 0.7 + random(), color: ['#d6d6c9', '#a4b6b7', '#b8c8ca', '#d6cbb5'][i % 4] }); }
       this.instances(new T.BoxGeometry(28, 30, 24), assets.material('#ffffff', 0.8, 0.12), buildings, true);
       const stands = new T.Group(); this.scene.add(stands);
-      const locations = [[160, -44], [350, -38], [1040, -40], [1760, -38], [2450, -44]];
+      const length = this.track.length; const locations = [[160, -44], [length * 0.24, -38], [length * 0.43, -40], [length * 0.66, -38], [length * 0.87, -44]];
       for (const [s, offset] of locations) {
         const p = this.track.sample(s, offset), stand = new T.Group(); stand.position.set(p.x, 0, p.z); stand.rotation.y = p.yaw; stands.add(stand);
         for (let row = 0; row < 8; row++) {
@@ -200,7 +258,7 @@
     buildTrackSigns() {
       const assets = this.assets, track = this.track;
       for (let s = 120; s < track.length; s += 210) {
-        const p = track.sample(s, -20.1), board = new T.Mesh(new T.PlaneGeometry(24, 2.6), new T.MeshBasicMaterial({ map: assets.label(s % 420 < 210 ? 'CHASE THE LIMIT' : 'APEX FORMULA', '#182a36', '#daff3e', 1024, 128), side: T.DoubleSide }));
+        const p = track.sample(s, -track.wall - 1.1), board = new T.Mesh(new T.PlaneGeometry(24, 2.6), new T.MeshBasicMaterial({ map: assets.label(s % 420 < 210 ? 'CHASE THE LIMIT' : 'APEX FORMULA', '#182a36', '#daff3e', 1024, 128), side: T.DoubleSide }));
         board.position.set(p.x, 2.3, p.z); board.rotation.y = p.yaw + Math.PI / 2; this.scene.add(board);
       }
       for (const [start, end] of track.drsZones) for (const [s, label] of [[start, 'DRS'], [end, 'END']]) {
@@ -230,23 +288,28 @@
     }
     setWeather(weather) {
       this.weather = weather;
-      const wet = weather === 'wet'; this.sun.intensity = wet ? 0.7 : 3.1; this.hemisphere.intensity = wet ? 1.5 : 2;
+      const wet = weather === 'wet', night = this.options.timeOfDay === 'night', sunset = this.options.timeOfDay === 'sunset';
+      this.sun.intensity = night ? 0.16 : wet ? 0.7 : sunset ? 2.1 : 3.1; this.hemisphere.intensity = night ? 0.9 : wet ? 1.5 : sunset ? 1.5 : 2;
+      this.sun.color.set(night ? '#8aa7df' : sunset ? '#ffb575' : '#fff0d7');
+      this.headlight.intensity = night && !this.menu ? 32 : 0; this.lampMaterial.emissiveIntensity = night ? 4 : sunset ? 1.2 : 0.15;
       this.hemisphere.color.set(wet ? '#b4c9dc' : '#d6efff');
-      this.scene.fog.color.set(wet ? '#8499a5' : '#b1c9ce'); this.scene.fog.near = wet ? 120 : 350; this.scene.fog.far = wet ? 850 : 1650;
-      this.sky.material.color.set(wet ? '#7f909e' : '#ffffff'); this.roadMaterial.roughness = wet ? 0.32 : 0.88; this.roadMaterial.color.set(wet ? '#87949c' : '#d2d8da');
-      this.renderer.toneMappingExposure = wet ? 1.02 : 1.15; this.rain.visible = wet && !this.menu;
+      this.scene.fog.color.set(night ? '#1c2a40' : wet ? '#8499a5' : sunset ? '#c7a48d' : this.track.definition.theme === 'desert' ? '#d8c7ad' : '#b1c9ce'); this.scene.fog.near = wet ? 120 : 350; this.scene.fog.far = wet ? 850 : 1650;
+      this.sky.material.color.set(night ? '#172643' : wet ? '#7f909e' : sunset ? '#eeb794' : '#ffffff'); this.roadMaterial.roughness = wet ? 0.32 : 0.88; this.roadMaterial.color.set(wet ? '#87949c' : '#d2d8da');
+      this.renderer.toneMappingExposure = night ? 1.28 : wet ? 1.02 : 1.15; this.rain.visible = wet && !this.menu;
     }
     bindRace(race) {
-      this.models.forEach(model => { this.scene.remove(model); model.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); }); this.models = [];
+      this.models.forEach(model => this.assets.release(model)); this.models = [];
+      this.setTrack(race.track);
       race.cars.forEach(car => { const model = this.assets.car(car.team); this.scene.add(model); this.models.push(model); this.assets.updateCar(model, car, 0); });
       this.menu = false; this.showroom.visible = false; this.showroomCar.visible = false;
-      this.cameraReady = false; this.cameraMode = 0; this.setWeather(race.settings.weather); this.setQuality(race.settings.quality);
+      this.cameraReady = false; this.cameraMode = ['chase', 'cockpit', 'aerial'].indexOf(race.settings.camera);
+      this.applyOptions(race.settings);
       this.particleLife.fill(0); this.particlePositions.fill(-500);
     }
     showMenu() {
       this.menu = true; this.models.forEach(m => m.visible = false); this.showroom.visible = true; this.showroomCar.visible = true;
       this.ghostModel.visible = false; this.pitCrew.visible = false; this.rain.visible = false; this.cameraReady = false; this.setWeather('dry');
-      this.gantryLights.forEach(l => l.material.emissiveIntensity = 0);
+      this.gantryLights.forEach(l => l.material.emissiveIntensity = 0); this.racingLine.visible = false; this.headlight.intensity = 0;
     }
     cycleCamera() { this.cameraMode = (this.cameraMode + 1) % this.cameraNames.length; this.cameraReady = false; return this.cameraNames[this.cameraMode]; }
     update(dt, race, input = {}) {
@@ -265,24 +328,25 @@
         const rear = input.rearView ? -1 : 1;
         if (this.cameraMode === 1) {
           this.cameraGoal.set(car.x + fx * 0.04, 1.31, car.z + fz * 0.04);
-          this.lookGoal.set(car.x + fx * 42 * rear, 1.05, car.z + fz * 42 * rear); this.camera.fov = 76;
+          this.lookGoal.set(car.x + fx * 42 * rear, 1.05, car.z + fz * 42 * rear); this.camera.fov = 76 + this.options.fov;
           this.models[0].userData.body.visible = !input.rearView; this.models[0].visible = true;
         } else if (this.cameraMode === 2) {
           this.cameraGoal.set(car.x - fx * 23 * rear + rx * 18, 21, car.z - fz * 23 * rear + rz * 18);
-          this.lookGoal.set(car.x + fx * 9, 0, car.z + fz * 9); this.camera.fov = 52; this.models[0].userData.body.visible = true;
+          this.lookGoal.set(car.x + fx * 9, 0, car.z + fz * 9); this.camera.fov = 52 + this.options.fov; this.models[0].userData.body.visible = true;
         } else {
           const distance = 9.1 + Math.min(2.4, car.speed * 0.027);
           this.cameraGoal.set(car.x - fx * distance * rear, 3.9 + car.speed * 0.006, car.z - fz * distance * rear);
           this.lookGoal.set(car.x + fx * (7 + car.speed * 0.09) * rear + car.vx * 0.035, 0.7, car.z + fz * (7 + car.speed * 0.09) * rear + car.vz * 0.035);
-          this.camera.fov = 59 + Math.min(10, car.speed * 0.1); this.models[0].userData.body.visible = true;
+          this.camera.fov = 59 + Math.min(10, car.speed * 0.1) + this.options.fov; this.models[0].userData.body.visible = true;
         }
         if (!this.cameraReady) { this.camera.position.copy(this.cameraGoal); this.lookTarget.copy(this.lookGoal); this.cameraReady = true; }
         else { const alpha = 1 - Math.exp(-dt * (this.cameraMode === 1 ? 30 : this.cameraMode === 2 ? 4 : 9)); this.camera.position.lerp(this.cameraGoal, alpha); this.lookTarget.lerp(this.lookGoal, alpha); }
-        if (car.surface !== 'road' && car.speed > 10 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) this.camera.position.y += Math.sin(this.time * 63) * 0.009;
+        if (this.options.cameraShake && car.surface !== 'road' && car.speed > 10 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) this.camera.position.y += Math.sin(this.time * 63) * 0.009;
         this.camera.lookAt(this.lookTarget); this.camera.updateProjectionMatrix();
         this.sun.position.set(car.x - 170, 230, car.z + 110); this.sun.target.position.set(car.x, 0, car.z);
         this.gantryLights.forEach((light, i) => light.material.emissiveIntensity = race.state === 'countdown' && race.countdown >= i + 1 ? 2.5 : 0);
-        this.pitCrew.visible = car.pitServicing;
+        this.pitCrew.visible = car.pitServicing; this.racingLine.visible = this.options.racingLine;
+        this.headlight.position.set(car.x, 2.2, car.z); this.headlight.target.position.set(car.x + fx * 38, 0.1, car.z + fz * 38);
         const ghost = race.ghostPose(); this.ghostModel.visible = Boolean(ghost);
         if (ghost) { this.ghostModel.position.set(ghost.x, 0, ghost.z); this.ghostModel.rotation.y = ghost.yaw; }
         this.updateParticles(dt, car, race.state === 'running');

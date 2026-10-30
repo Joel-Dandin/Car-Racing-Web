@@ -6,7 +6,8 @@
       this.keys = new Set(); this.touch = { steer: 0, throttle: 0, brake: 0, boost: false, drs: false };
       this.steer = 0; this.onAction = onAction; this.enabled = false; this.gamepadName = '';
       this.padButtons = []; this.pointerControls = new Map();
-      const actions = { Escape: 'pause', KeyC: 'camera', KeyR: 'reset', KeyP: 'pit', KeyL: 'limiter', KeyM: 'mute', KeyF: 'fullscreen', KeyQ: 'shiftDown', KeyE: 'shiftUp', F1: 'help' };
+      this.steeringResponse = 1; this.gamepadDeadzone = 0.12;
+      const actions = { Escape: 'pause', KeyC: 'camera', KeyR: 'reset', KeyP: 'pit', KeyL: 'limiter', KeyM: 'mute', KeyO: 'options', KeyF: 'fullscreen', KeyQ: 'shiftDown', KeyE: 'shiftUp', F1: 'help' };
       window.addEventListener('keydown', e => {
         const editing = /INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName || '');
         if (editing && e.code !== 'Escape') return;
@@ -21,6 +22,10 @@
       window.addEventListener('blur', () => { this.clear(); this.onAction('blur'); });
       document.addEventListener('visibilitychange', () => { if (document.hidden) { this.clear(); this.onAction('blur'); } });
       this.bindTouch();
+    }
+    configure(settings) {
+      this.steeringResponse = M.clamp(Number(settings.steeringResponse) || 1, 0.6, 1.5);
+      this.gamepadDeadzone = M.clamp(Number(settings.gamepadDeadzone) || 0.12, 0.05, 0.25);
     }
     clear() {
       this.keys.clear(); this.steer = 0;
@@ -55,8 +60,8 @@
       const pad = Array.from(pads).find(Boolean);
       this.gamepadName = pad ? pad.id : '';
       if (pad) {
-        const deadZone = x => Math.abs(x) < 0.12 ? 0 : Math.sign(x) * (Math.abs(x) - 0.12) / 0.88;
-        if (Math.abs(pad.axes[0]) > 0.12) steer = deadZone(pad.axes[0]);
+        const deadZone = x => Math.abs(x) < this.gamepadDeadzone ? 0 : Math.sign(x) * (Math.abs(x) - this.gamepadDeadzone) / (1 - this.gamepadDeadzone);
+        if (Math.abs(pad.axes[0]) > this.gamepadDeadzone) steer = deadZone(pad.axes[0]);
         throttle = Math.max(throttle, pad.buttons[7]?.value || 0);
         brake = Math.max(brake, pad.buttons[6]?.value || 0);
         boost = boost || pad.buttons[0]?.pressed; drs = drs || pad.buttons[1]?.pressed;
@@ -70,7 +75,7 @@
       } else this.padButtons = [];
       // The car faces local +Z: positive physics yaw turns left in the forward view.
       // Convert device axes once here so keyboard, touch, and gamepad agree.
-      this.steer = M.damp(this.steer, -steer, Math.abs(steer) > 0 ? 7 : 10, dt);
+      this.steer = M.damp(this.steer, -steer, (Math.abs(steer) > 0 ? 7 : 10) * this.steeringResponse, dt);
       return { steer: this.steer, throttle, brake, boost: Boolean(boost), drs: Boolean(drs), rearView: Boolean(rearView) };
     }
   }

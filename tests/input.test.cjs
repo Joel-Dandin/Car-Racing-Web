@@ -30,7 +30,7 @@ function harness() {
     querySelectorAll: selector => selector === '[data-drive]' ? buttons : []
   });
   const context = vm.createContext({ window, document, navigator: { getGamepads: () => pads }, console });
-  for (const file of ['config', 'math', 'circuit', 'physics', 'input']) {
+  for (const file of ['config', 'math', 'tracks', 'circuit', 'physics', 'input']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/', file + '.js'), 'utf8'), context, { filename: file + '.js' });
   }
   const A = context.Apex, input = new A.Input(() => {});

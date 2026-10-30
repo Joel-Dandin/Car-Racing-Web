@@ -1,6 +1,6 @@
 (function (A) {
   'use strict';
-  A.VERSION = '1.0.0';
+  A.VERSION = '1.1.0';
   A.CONFIG = Object.freeze({
     fixedStep: 1 / 120,
     maxFrame: 0.075,
@@ -20,6 +20,19 @@
       hard: { label: 'HARD', color: '#f1f5f9', grip: 1.52, wear: 0.72, optimum: 83 },
       wet: { label: 'WET', color: '#58abff', grip: 1.22, wear: 0.9, optimum: 68 }
     },
+    aero: {
+      balanced: { label: 'BALANCED', downforce: 1, drag: 1 },
+      speed: { label: 'LOW DRAG', downforce: 0.78, drag: 0.82 },
+      grip: { label: 'HIGH DOWNFORCE', downforce: 1.24, drag: 1.13 }
+    },
+    liveries: {
+      lime: { name: 'Apex Lime', color: '#daff3e', accent: '#111821' },
+      scarlet: { name: 'Scarlet', color: '#f34659', accent: '#17202c' },
+      aqua: { name: 'Aqua', color: '#3cd8da', accent: '#102b32' },
+      orange: { name: 'Papaya', color: '#ff973d', accent: '#182334' },
+      violet: { name: 'Violet', color: '#a287ff', accent: '#202538' },
+      silver: { name: 'Silver', color: '#dae5ed', accent: '#24323d' }
+    },
     teams: [
       { name: 'YOU', number: 7, color: '#daff3e', accent: '#111821', short: 'YOU' },
       { name: 'R. VEGA', number: 11, color: '#ee3948', accent: '#17202c', short: 'VEG' },
@@ -30,6 +43,40 @@
       { name: 'N. KOVAC', number: 55, color: '#cbd5e1', accent: '#cf2f44', short: 'KOV' },
       { name: 'E. REED', number: 63, color: '#27c990', accent: '#162e30', short: 'REE' }
     ],
-    defaults: { mode: 'race', laps: 3, difficulty: 'club', weather: 'dry', tire: 'medium', assists: true, transmission: 'auto', quality: 'high', volume: 0.55 }
+    defaults: {
+      track: 'azure', direction: 'forward', mode: 'race', laps: 3, opponents: 7,
+      gridPosition: 'middle', startType: 'standing', difficulty: 'club', weather: 'dry', timeOfDay: 'day',
+      tire: 'medium', assists: true, transmission: 'auto', aero: 'balanced', brakeBias: 59, livery: 'lime',
+      damage: 'full', wearRate: 'normal', fuelUse: true, penalties: true, collisions: true,
+      steeringResponse: 1, gamepadDeadzone: 0.12, camera: 'chase', fov: 0, cameraShake: true,
+      racingLine: false, ghost: true, minimap: true, hud: 'full', units: 'kmh', showFps: true,
+      quality: 'high', volume: 0.55
+    }
   });
+  // Validate saved or programmatic settings; never trust arbitrary local-storage values.
+  A.normalizeSettings = function (values = {}) {
+    const defaults = A.CONFIG.defaults, out = { ...defaults };
+    const choices = {
+      track: Object.keys(A.TRACKS || { azure: true }), direction: ['forward', 'reverse'],
+      mode: ['race', 'timeattack', 'practice'], laps: [1, 3, 5, 10, 20], opponents: [0, 1, 3, 5, 7],
+      gridPosition: ['front', 'middle', 'back', 'random'], startType: ['standing', 'rolling'],
+      difficulty: ['rookie', 'club', 'pro'], weather: ['dry', 'wet'], timeOfDay: ['day', 'sunset', 'night'],
+      tire: Object.keys(A.CONFIG.tires), transmission: ['auto', 'manual'], aero: Object.keys(A.CONFIG.aero),
+      livery: Object.keys(A.CONFIG.liveries), damage: ['full', 'reduced', 'off'], wearRate: ['normal', 'fast', 'off'],
+      camera: ['chase', 'cockpit', 'aerial'], hud: ['full', 'minimal'], units: ['kmh', 'mph'],
+      quality: ['high', 'medium', 'low']
+    };
+    for (const [key, allowed] of Object.entries(choices)) {
+      const value = typeof defaults[key] === 'number' ? Number(values[key]) : values[key];
+      if (allowed.includes(value)) out[key] = value;
+    }
+    for (const [key, [min, max]] of Object.entries({ brakeBias: [54, 65], steeringResponse: [0.6, 1.5], gamepadDeadzone: [0.05, 0.25], fov: [-8, 12], volume: [0, 1] })) {
+      const value = values[key];
+      if (value !== undefined && value !== null && Number.isFinite(Number(value))) out[key] = Math.max(min, Math.min(max, Number(value)));
+    }
+    for (const key of ['assists', 'fuelUse', 'penalties', 'collisions', 'cameraShake', 'racingLine', 'ghost', 'minimap', 'showFps']) {
+      if (typeof values[key] === 'boolean') out[key] = values[key];
+    }
+    return out;
+  };
 })(globalThis.Apex = globalThis.Apex || {});

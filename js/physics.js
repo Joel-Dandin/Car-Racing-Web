@@ -6,11 +6,17 @@
       this.team = team; this.id = index; this.isPlayer = index === 0;
       this.tire = settings.tire; this.weather = settings.weather; this.assists = settings.assists;
       this.transmission = this.isPlayer ? settings.transmission : 'auto';
+      this.aero = A.CONFIG.aero[settings.aero] || A.CONFIG.aero.balanced;
+      this.brakeBias = (Number(settings.brakeBias) || 59) / 100;
+      this.damageScale = settings.damage === 'off' ? 0 : settings.damage === 'reduced' ? 0.35 : 1;
+      this.wearScale = settings.wearRate === 'off' ? 0 : settings.wearRate === 'fast' ? 3 : 1;
+      this.fuelEnabled = settings.fuelUse !== false;
+      this.fuelPerLap = 3.2 * track.length / 2691.1;
       this.x = 0; this.z = 0; this.yaw = 0; this.vx = 0; this.vz = 0; this.yawRate = 0;
       this.speed = 0; this.forwardSpeed = 0; this.sideSpeed = 0; this.steer = 0;
       this.throttle = 0; this.brake = 0; this.gear = 1; this.rpm = 4500; this.shiftTimer = 0;
       this.battery = 1; this.boost = false; this.drs = false; this.drsAvailable = false;
-      this.fuel = settings.mode === 'race' ? 3.2 * settings.laps + 3 : 22;
+      this.fuel = settings.mode === 'race' ? this.fuelPerLap * settings.laps + 3 : 22;
       this.wear = 0; this.temperature = settings.weather === 'wet' ? 58 : 76;
       this.damage = 0; this.slip = 0; this.frontSlip = 0; this.rearSlip = 0; this.gForce = 0;
       this.surface = 'road'; this.wheelSpin = 0; this.s = 0; this.offset = 0; this.trackIndex = 0;
@@ -81,7 +87,7 @@
       if (this.shiftTimer > 0) drive *= 0.15;
       if (this.transmission === 'manual' && Math.abs(u) > C.gears[this.gear - 1]) drive *= 0.1;
       if (this.reversing) { drive = -this.brake * 5200 * Math.max(0, 1 - Math.abs(u) / 12); this.brake = this.throttle; }
-      const downforce = C.downforce * u * u * (this.drs ? 0.68 : 1) * (1 - this.damage * 0.18);
+      const downforce = C.downforce * this.aero.downforce * u * u * (this.drs ? 0.68 : 1) * (1 - this.damage * 0.18);
       const normal = mass * 9.81 + downforce;
       const weightTransfer = M.clamp((this.brake * 0.11 - this.throttle * 0.035) * mass * 9.81, -normal * 0.09, normal * 0.13);
       const frontNormal = normal * C.rearLength / C.wheelbase + weightTransfer;
@@ -91,8 +97,8 @@
       const direction = Math.sign(u) || (this.reversing ? -1 : 1);
       const brakeForce = this.brake * C.maxBrake * Math.min(1, Math.abs(u) / 1.2);
       const absReserve = this.assists ? M.clamp(0.97 - Math.abs(this.steer) * 1.1 - Math.abs(v) / Math.max(20, Math.abs(u)) * 1.4, 0.42, 0.97) : 1;
-      let longFront = -direction * Math.min(brakeForce * 0.59, frontLimit * absReserve);
-      let longRear = drive - direction * Math.min(brakeForce * 0.41, rearLimit * absReserve);
+      let longFront = -direction * Math.min(brakeForce * this.brakeBias, frontLimit * absReserve);
+      let longRear = drive - direction * Math.min(brakeForce * (1 - this.brakeBias), rearLimit * absReserve);
       const denominator = Math.max(Math.abs(u), 7);
       const alphaFront = this.steer * direction - Math.atan2(v + C.frontLength * this.yawRate, denominator);
       const alphaRear = -Math.atan2(v - C.rearLength * this.yawRate, denominator);
@@ -110,7 +116,7 @@
       const sideRearLimit = Math.sqrt(Math.max(0, rearLimit * rearLimit - longRear * longRear));
       const sideFront = sideFrontLimit * Math.tanh(desiredFront / Math.max(1, sideFrontLimit));
       const sideRear = sideRearLimit * Math.tanh(desiredRear / Math.max(1, sideRearLimit));
-      const drag = C.drag * (this.drs ? 0.77 : 1) * (context.slipstream ? 0.84 : 1) * u * Math.abs(u);
+      const drag = C.drag * this.aero.drag * (this.drs ? 0.77 : 1) * (context.slipstream ? 0.84 : 1) * u * Math.abs(u);
       const rolling = (this.surface === 'gravel' ? 1800 + Math.abs(u) * 95 : 155) * Math.tanh(u * 2);
       const engineBrake = (1 - this.throttle) * 350 * Math.tanh(u);
       const longForce = longRear + longFront * Math.cos(this.steer) - sideFront * Math.sin(this.steer) - drag - rolling - engineBrake;
@@ -159,8 +165,8 @@
       const tire = A.CONFIG.tires[this.tire];
       const heatTarget = (this.weather === 'wet' ? 57 : 72) + Math.min(34, this.speed * 0.17 + this.slip * this.speed * 1.25 + this.brake * 8);
       this.temperature = M.damp(this.temperature, heatTarget, 0.035, dt);
-      this.wear = M.clamp(this.wear + dt * (0.00016 + this.speed * 0.000008 + Math.max(0, this.slip - 0.12) * 0.005) * tire.wear * (this.tire === 'wet' && this.weather === 'dry' ? 2 : 1), 0, 1);
-      this.fuel = Math.max(0, this.fuel - dt * (0.003 + this.throttle * 0.023));
+      this.wear = M.clamp(this.wear + dt * (0.00016 + this.speed * 0.000008 + Math.max(0, this.slip - 0.12) * 0.005) * tire.wear * this.wearScale * (this.tire === 'wet' && this.weather === 'dry' ? 2 : 1), 0, 1);
+      if (this.fuelEnabled) this.fuel = Math.max(0, this.fuel - dt * (0.003 + this.throttle * 0.023));
       this.pitLimiter = Boolean(input.limiter || this.surface === 'pit' || this.pitActive);
       if (this.pitLimiter && this.speed > 22.22) {
         const amount = Math.max(22.22 / this.speed, 1 - dt * 4);
@@ -170,7 +176,7 @@
     registerImpact(speed) {
       if (speed < 1.8) return;
       this.lastImpact = Math.min(1, speed / 22);
-      this.damage = M.clamp(this.damage + Math.max(0, speed - 3) * 0.006, 0, 0.85);
+      this.damage = M.clamp(this.damage + Math.max(0, speed - 3) * 0.006 * this.damageScale, 0, 0.85);
     }
     reset(track) {
       const s = this.s, total = this.totalDistance;

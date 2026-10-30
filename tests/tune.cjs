@@ -1,5 +1,5 @@
 'use strict';
-for(const f of ['config','math','circuit','physics','ai'])require('../js/'+f+'.js');
+for(const f of ['config','math','tracks','circuit','physics','ai'])require('../js/'+f+'.js');
 const A=globalThis.Apex,track=new A.Circuit(),dt=1/120;
 for(const diff of ['rookie','club','pro']) {
  const car=new A.Vehicle(A.CONFIG.teams[1],1,track,A.CONFIG.defaults);car.placeOnTrack(track,0);const ai=new A.DriverAI(track,diff);
