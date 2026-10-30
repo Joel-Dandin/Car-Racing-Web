@@ -1,0 +1,19 @@
+{
+  "name": "apex-formula-racer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A standalone F1-inspired racing game built with HTML, CSS, JavaScript and Three.js.",
+  "scripts": {
+    "start": "node tools/serve.cjs",
+    "assets": "node tools/vendor.cjs && node tools/generate-assets.cjs",
+    "postinstall": "node tools/vendor.cjs",
+    "test": "node --test tests/physics.test.cjs tests/session.test.cjs tests/input.test.cjs",
+    "test:browser": "node tests/browser.cjs"
+  },
+  "dependencies": {
+    "three": "0.160.1"
+  },
+  "devDependencies": {
+    "playwright": "1.51.1"
+  }
+}
